@@ -31,16 +31,17 @@ int main() {
 
     SetTraceLogCallback(raylib_trace_log_func);
 
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE); /* TODO: fix rendering while resizing */
     InitWindow(MR_SCREEN_W, MR_SCREEN_H, "March!");
 
     Shader shader = LoadShader(NULL, "../shaders/raymarch.glsl");
 
     int res_uniform_loc = GetShaderLocation(shader, "u_resolution");
-    float res_uniform_val[2] = {MR_SCREEN_W, MR_SCREEN_H};
-
-    SetShaderValue(shader, res_uniform_loc, res_uniform_val, SHADER_UNIFORM_VEC2);
 
     while (!WindowShouldClose()) {
+        float res_uniform_val[2] = {(float)GetScreenWidth(), (float)GetScreenHeight()};
+        SetShaderValue(shader, res_uniform_loc, res_uniform_val, SHADER_UNIFORM_VEC2);
+
         BeginDrawing();
 
         ClearBackground(WHITE);
