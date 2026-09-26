@@ -1,9 +1,10 @@
-#include "log.hpp"
-#include "mrlogs/log.hpp"
+#include "logs.hpp"
+#include "mrdiag/diag.hpp"
 #include "raylib.h"
 
 constexpr int MR_SCREEN_W = 800;
 constexpr int MR_SCREEN_H = 450;
+constexpr int MR_TARGET_FPS = 180;
 
 void raylib_trace_log_func(int msgType, const char *text, va_list args) {
     logs::Level level = logs::Level::Error;
@@ -33,6 +34,9 @@ int main() {
 
     SetConfigFlags(FLAG_WINDOW_RESIZABLE); /* TODO: fix rendering while resizing */
     InitWindow(MR_SCREEN_W, MR_SCREEN_H, "March!");
+    SetTargetFPS(MR_TARGET_FPS);
+
+    diag::init(MR_TARGET_FPS);
 
     Shader shader = LoadShader(NULL, "../shaders/raymarch.glsl");
 
@@ -52,6 +56,8 @@ int main() {
         EndShaderMode();
 
         EndDrawing();
+
+        diag::update_fps();
     }
 
     UnloadShader(shader);

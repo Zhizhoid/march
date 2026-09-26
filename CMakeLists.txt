@@ -14,6 +14,7 @@ add_subdirectory(deps/raylib)
 
 # internal libraries
 add_subdirectory(src/mrlogs)
+add_subdirectory(src/mrdiag)
 
 # main executable
 add_executable(march src/main.cpp)
@@ -22,6 +23,7 @@ target_link_libraries(march PRIVATE
 
     # internal libraries
     mrlogs
+    mrdiag
 
     # external dependencies
     raylib
