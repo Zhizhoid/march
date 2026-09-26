@@ -1,12 +1,28 @@
 cmake_minimum_required(VERSION 3.16)
+project(March VERSION 0.1.0 LANGUAGES CXX)
 
-project(march VERSION 0.1.0 LANGUAGES CXX)
+# project_options library
+add_library(project_options INTERFACE)
+target_compile_features(project_options INTERFACE cxx_std_23)
+target_compile_options(project_options INTERFACE -Wall -Wextra -Wpedantic -Wformat -Werror=format -Werror=mismatched-new-delete)
+target_compile_definitions(project_options INTERFACE
+    MARCH_VERSION="${PROJECT_VERSION}"
+)
 
-#  deps
+# external dependencies
 add_subdirectory(deps/raylib)
 
-add_executable(${PROJECT_NAME} src/main.cpp)
-target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
-target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic -Wformat -Werror=format -Werror=mismatched-new-delete)
+# internal libraries
+add_subdirectory(src/mrlogs)
 
-target_link_libraries(${PROJECT_NAME} raylib)
+# main executable
+add_executable(march src/main.cpp)
+target_link_libraries(march PRIVATE
+    project_options
+
+    # internal libraries
+    mrlogs
+
+    # external dependencies
+    raylib
+)
