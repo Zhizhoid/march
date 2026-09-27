@@ -14,21 +14,23 @@ float intersect_sdf(float a, float b) {
     return max(a, b);
 }
 
-float sdf_sphere(vec3 p, vec3 center, float r) {
-    return distance(p, center) - r;
+float sdf_sphere(vec3 p, float r) {
+    return length(p) - r;
 }
 
-float sdf_wall(vec3 p, float z, float r) {
-    return abs(z - p.z) - r;
+/* rounded box with raduis r with dimensions (without rounded corners) equal to 2*b */
+float sdf_box(vec3 p, vec3 b, float r) {
+    vec3 q = abs(p) - b + r;
+    return length(max(q, 0)) + min(max(q.x, max(q.y, q.z)), 0) - r;
 }
 
 float sdf_scene(vec3 p) {
     return union_sdf(
         intersect_sdf(
-            sdf_sphere(p, vec3(0, 0, -10), 4),
-            sdf_sphere(p, vec3(5, 2, -10), 4)
+            sdf_sphere(p - vec3(0, 0, -10), 4),
+            sdf_sphere(p - vec3(5, 2, -10), 4)
         ),
-        sdf_wall(p, -20, 1)
+        sdf_box(p - vec3(-5, -2, -10), vec3(2, 1, 2), 0.1)
     );
 }
 
