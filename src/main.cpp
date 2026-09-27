@@ -57,7 +57,7 @@ int main() {
 
         EndDrawing();
 
-        diag::update_fps();
+        diag::update_fps(GetFPS(), GetFrameTime());
     }
 
     UnloadShader(shader);

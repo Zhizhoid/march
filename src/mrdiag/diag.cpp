@@ -1,5 +1,4 @@
 #include "diag.hpp"
-#include <algorithm>
 #include <chrono>
 #include <logs.hpp>
 
@@ -13,27 +12,16 @@ void init(int target_fps) {
     diag::target_fps = target_fps;
 }
 
-void update_fps() {
-    /* TODO: calculate average over report time interval instead of instant */
-    constexpr double MIN_FRAME_TIME = 0.000'000'001;
+void update_fps(int fps, float frame_time) {
     constexpr auto FPS_REPORT_INTERVAL = 1s;
+    static thread_local auto next_report_time = std::chrono::steady_clock::now();
 
-    static thread_local auto prev_time = std::chrono::high_resolution_clock::now();
-    static thread_local auto prev_report_time = prev_time;
+    auto cur_time = std::chrono::steady_clock::now();
 
-    auto cur_time = std::chrono::high_resolution_clock::now();
-    std::chrono::duration<double> elapsed = cur_time - prev_time;
-
-    double frame_time = elapsed.count();
-    double fps_instant = 1.0 / std::max(frame_time, MIN_FRAME_TIME);
-
-    if (cur_time - prev_report_time > FPS_REPORT_INTERVAL) {
-        prev_report_time += FPS_REPORT_INTERVAL; /* not working */
-        logs::log(logs::Level::Debug, "FPS (instant): %f (target: %d), Frame time: %f", fps_instant, target_fps,
-                  frame_time);
+    if (cur_time >= next_report_time) {
+        next_report_time += FPS_REPORT_INTERVAL;
+        logs::log(logs::Level::Debug, "FPS: %d (target: %d), Frame time: %f", fps, target_fps, frame_time);
     }
-
-    prev_time = cur_time;
 }
 
 } // namespace diag
