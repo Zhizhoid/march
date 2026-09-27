@@ -23,10 +23,6 @@ float sdf_wall(vec3 p, float z, float r) {
 }
 
 float sdf_scene(vec3 p) {
-    return intersect_sdf(
-            sdf_sphere(p, vec3(0, 0, -10), 4),
-            sdf_sphere(p, vec3(5, 2, -10), 4)
-        );
     return union_sdf(
         intersect_sdf(
             sdf_sphere(p, vec3(0, 0, -10), 4),
@@ -72,7 +68,6 @@ vec3 estimate_normal(vec3 p) {
 
 void main() {
     vec2 uv = gl_FragCoord.xy / u_resolution.y;
-    // out_color = vec4(uv * fragColor.xy, 0, 1);
 
     vec2 uv_centered = uv - (u_resolution / u_resolution.y) * 0.5;
 
@@ -83,6 +78,10 @@ void main() {
     vec3 p = eye_pos + ray_dir * depth; /* surface point */
     vec3 normal = estimate_normal(p);
 
-    // out_color = vec4(vec3(depth * 0.01), 1);
-    out_color = vec4(normal, 1);
+    vec3 light_dir = vec3(-1, 1, 1);
+    float light_intensity = 0.5;
+
+    float lambertian = max(dot(normal, light_dir), 0) * light_intensity;
+
+    out_color = vec4(vec3(lambertian), 1);
 }
