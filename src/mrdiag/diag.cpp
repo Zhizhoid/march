@@ -12,6 +12,12 @@ void init(int target_fps) {
     diag::target_fps = target_fps;
 }
 
+/**
+ * @brief Update FPS diagnostics state. Must be called every frame.
+ *
+ * @param fps
+ * @param frame_time
+ */
 void update_fps(int fps, float frame_time) {
     constexpr auto FPS_REPORT_INTERVAL = 1s;
     static thread_local auto next_report_time = std::chrono::steady_clock::now();

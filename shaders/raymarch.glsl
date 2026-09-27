@@ -23,6 +23,10 @@ float sdf_wall(vec3 p, float z, float r) {
 }
 
 float sdf_scene(vec3 p) {
+    return intersect_sdf(
+            sdf_sphere(p, vec3(0, 0, -10), 4),
+            sdf_sphere(p, vec3(5, 2, -10), 4)
+        );
     return union_sdf(
         intersect_sdf(
             sdf_sphere(p, vec3(0, 0, -10), 4),
@@ -34,7 +38,7 @@ float sdf_scene(vec3 p) {
 
 const int MAX_MARCHING_STEPS = 64;
 const float EPSILON = 0.01;
-const float END = 100;
+const float END = 1000;
 
 float march_ray(vec3 eye_pos, vec3 ray_dir) {
     float depth = 0;
@@ -57,6 +61,15 @@ float march_ray(vec3 eye_pos, vec3 ray_dir) {
     return END;
 }
 
+vec3 estimate_normal(vec3 p) {
+    float e = EPSILON;
+    return normalize(vec3(
+        sdf_scene(vec3(p.x + e, p.y, p.z)) - sdf_scene(vec3(p.x - e, p.y, p.z)),
+        sdf_scene(vec3(p.x, p.y + e, p.z)) - sdf_scene(vec3(p.x, p.y - e, p.z)),
+        sdf_scene(vec3(p.x, p.y, p.z + e)) - sdf_scene(vec3(p.x, p.y, p.z - e))
+    ));
+}
+
 void main() {
     vec2 uv = gl_FragCoord.xy / u_resolution.y;
     // out_color = vec4(uv * fragColor.xy, 0, 1);
@@ -67,10 +80,9 @@ void main() {
     vec3 ray_dir = normalize(vec3(uv_centered, -1));
 
     float depth = march_ray(eye_pos, ray_dir);
+    vec3 p = eye_pos + ray_dir * depth; /* surface point */
+    vec3 normal = estimate_normal(p);
 
-    // float bw = log(depth) * 0.1;
-    float bw = depth * 0.01;
-    // float bw = i /  MAX_MARCHING_STEPS;
-
-    out_color = vec4(vec3(bw), 1);
+    // out_color = vec4(vec3(depth * 0.01), 1);
+    out_color = vec4(normal, 1);
 }
