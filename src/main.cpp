@@ -1,6 +1,8 @@
 #include "logs.hpp"
 #include "mrdiag/diag.hpp"
 #include "raylib.h"
+#include <filesystem>
+#include <string_view>
 
 constexpr int MR_SCREEN_W = 800;
 constexpr int MR_SCREEN_H = 450;
@@ -27,6 +29,19 @@ void raylib_trace_log_func(int msgType, const char *text, va_list args) {
     logs::vlog(level, (std::string("[raylib] ") + text).c_str(), args);
 }
 
+/**
+ * @brief Resolves a resource path relative to the executable location to an UTF-8 encoded absolute path.
+ *
+ * @param resource_path
+ * @return std::string
+ */
+std::string resolve_resource_path(std::string_view resource_path) {
+    static thread_local std::filesystem::path exec_path = GetApplicationDirectory();
+
+    auto abs_path_u8 = (exec_path / resource_path).u8string();
+    return std::string(reinterpret_cast<const char *>(abs_path_u8.data()));
+}
+
 int main() {
     logs::log(logs::Level::Info, "Starting March! v%s", MARCH_VERSION);
 
@@ -38,7 +53,7 @@ int main() {
 
     diag::init(MR_TARGET_FPS);
 
-    Shader shader = LoadShader(NULL, "../shaders/raymarch.glsl");
+    Shader shader = LoadShader(NULL, resolve_resource_path("res/shaders/raymarch.glsl").data());
 
     int res_uniform_loc = GetShaderLocation(shader, "u_resolution");
 

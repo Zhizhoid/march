@@ -28,3 +28,12 @@ target_link_libraries(march PRIVATE
     # external dependencies
     raylib
 )
+
+add_custom_command(
+    TARGET march POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/res"
+            "$<TARGET_FILE_DIR:march>/res"
+    COMMENT "Copying resources to output directory"
+    VERBATIM
+)
