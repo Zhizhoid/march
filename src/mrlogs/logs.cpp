@@ -28,7 +28,7 @@ static constexpr const char *level_to_str(Level level) {
  * @param s
  * @param offset offset after each line break !including the space!
  */
-void padNewLines(std::string &s, const size_t offset) {
+void pad_new_lines(std::string &s, const size_t offset) {
     if (s.find('\n') == std::string::npos)
         return;
 
@@ -60,22 +60,25 @@ void padNewLines(std::string &s, const size_t offset) {
 // public functions
 
 void vlog(Level level, const char *format_str, va_list args) {
+    va_list args2;
+    va_copy(args2, args);
+
     // FIXME: really not optimized...
     std::string prefix = level_to_str(level) + ": "s;
-    std::string fmtFinal = prefix + format_str;
+    std::string fmt_final = prefix + format_str;
 
     // + 1 for terminator
-    size_t bufSize = vsnprintf(nullptr, 0, fmtFinal.c_str(), args) + 1;
-    char *buf = new char[bufSize];
+    size_t buf_size = vsnprintf(nullptr, 0, fmt_final.c_str(), args) + 1;
+    char *buf = new char[buf_size];
 
-    // should be fine not using snprintf since buf size is calculated by vsnprintf
-    vsprintf(buf, fmtFinal.c_str(), args);
+    // not using vsnprintf since buf size is calculated by vsnprintf
+    vsprintf(buf, fmt_final.c_str(), args2);
 
     std::string formatted(buf);
 
     delete[] buf;
 
-    padNewLines(formatted, prefix.length());
+    pad_new_lines(formatted, prefix.length());
 
     printf("%s\n", formatted.c_str());
 }
