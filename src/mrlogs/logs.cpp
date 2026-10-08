@@ -28,7 +28,7 @@ static constexpr const char *level_to_str(Level level) {
  * @param s
  * @param offset offset after each line break !including the space!
  */
-void pad_new_lines(std::string &s, const size_t offset) {
+static void pad_new_lines(std::string &s, const size_t offset) {
     if (s.find('\n') == std::string::npos)
         return;
 
@@ -56,8 +56,6 @@ void pad_new_lines(std::string &s, const size_t offset) {
         beg += 1 + offset;
     }
 }
-
-// public functions
 
 void vlog(Level level, const char *format_str, va_list args) {
     va_list args2;
