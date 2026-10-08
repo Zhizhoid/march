@@ -10,6 +10,7 @@ target_compile_definitions(project_options INTERFACE
 )
 
 # external dependencies
+set(GRAPHICS "GRAPHICS_API_OPENGL_43" CACHE STRING "Graphics API" FORCE)
 add_subdirectory(deps/raylib)
 
 # internal libraries
@@ -31,11 +32,10 @@ target_link_libraries(march PRIVATE
     raylib
 )
 
-add_custom_command(
-    TARGET march POST_BUILD
+add_custom_target(copy_resources ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/res"
-            "$<TARGET_FILE_DIR:march>/res"
+            "${CMAKE_CURRENT_BINARY_DIR}/res"
     COMMENT "Copying resources to output directory"
-    VERBATIM
 )
+add_dependencies(march copy_resources)

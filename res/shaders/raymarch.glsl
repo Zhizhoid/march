@@ -1,10 +1,30 @@
 #version 430 core
 
+#define MR_SSBO_INDEX_OBJECTS 0
+
+const float INF = 1.0 / 0.0;
+
+struct ObjectDataSphere {
+    vec4 pos_rad;
+};
+
 in vec4 fragColor;
 
 out vec4 out_color;
 
+uniform int u_object_count;
 uniform vec2 u_resolution;
+
+layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly buffer ssbo_objects {
+    ObjectDataSphere objects[];
+};
+
+float smin(float a, float b, float k)
+{
+    k *= 1.0;
+    float r = exp2(-a / k) + exp2(-b / k);
+    return -(k * log2(r));
+}
 
 float union_sdf(float a, float b) {
     return min(a, b);
@@ -25,13 +45,24 @@ float sdf_box(vec3 p, vec3 b, float r) {
 }
 
 float sdf_scene(vec3 p) {
-    return union_sdf(
-        intersect_sdf(
-            sdf_sphere(p - vec3(0, 0, -10), 4),
-            sdf_sphere(p - vec3(5, 2, -10), 4)
-        ),
-        sdf_box(p - vec3(-5, -2, -10), vec3(2, 1, 2), 0.1)
-    );
+    float d = INF;
+
+    for (int i = 0; i < u_object_count; i++) {
+        vec3 pos = objects[i].pos_rad.xyz;
+        float r = objects[i].pos_rad.w;
+
+        d = smin(
+            d,
+            sdf_sphere(p - pos, r),
+            0.6
+        );
+        // d = union_sdf(
+        //     d,
+        //     sdf_sphere(p - pos, r)
+        // );
+    }
+
+    return d;
 }
 
 const int MAX_MARCHING_STEPS = 64;
@@ -52,11 +83,11 @@ float march_ray(vec3 eye_pos, vec3 ray_dir) {
         depth += dist;
 
         if (depth >= END) {
-            return END;
+            return INF;
         }
     }
 
-    return END;
+    return INF;
 }
 
 vec3 estimate_normal(vec3 p) {

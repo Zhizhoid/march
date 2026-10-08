@@ -1,12 +1,17 @@
-#include "logs.hpp"
-#include "mrdiag/diag.hpp"
+#include "mrcommon.hpp"
+#include "mrdiag.hpp"
+#include "mrlogs.hpp"
 #include "raylib.h"
+#include "rlgl.h"
 #include <filesystem>
+#include <random>
 #include <string_view>
 
 constexpr int MR_SCREEN_W = 800;
 constexpr int MR_SCREEN_H = 450;
 constexpr int MR_TARGET_FPS = 180;
+constexpr int MR_MAX_OBJECTS = 100;
+constexpr unsigned int MR_SSBO_INDEX_OBJECTS = 0;
 
 void raylib_trace_log_func(int msgType, const char *text, va_list args) {
     logs::Level level = logs::Level::Error;
@@ -42,6 +47,56 @@ std::string resolve_resource_path(std::string_view resource_path) {
     return std::string(reinterpret_cast<const char *>(abs_path_u8.data()));
 }
 
+/* SYNC WITH GLSL! */
+struct ObjectDataSphere {
+    float pos_rad[4]; /* xyz - position, w - radius */
+};
+
+Shader shader;
+int u_object_count_loc;
+int u_resolution_loc;
+unsigned int ssbo_objects;
+
+ObjectDataSphere objects[MR_MAX_OBJECTS];
+int obj_cnt = 0;
+
+Status add_object_sphere(ObjectDataSphere data) {
+    if (obj_cnt >= MR_MAX_OBJECTS)
+        return Status::ERROR;
+
+    objects[obj_cnt] = data;
+    obj_cnt++;
+
+    return Status::OK;
+}
+
+void flush_objects() {
+    /* may be optimized to update only the affected parts of the buffer, needs testing */
+    rlUpdateShaderBuffer(ssbo_objects, objects, sizeof(ObjectDataSphere) * obj_cnt, 0);
+    SetShaderValue(shader, u_object_count_loc, &obj_cnt, SHADER_UNIFORM_INT);
+}
+
+void test_add_spheres() {
+    // add_object_sphere({{-5, -2, -10, 2}});
+    // add_object_sphere({{5, -2, -10, 2}});
+    // add_object_sphere({{2, -2, -100, 2}});
+
+    std::mt19937 gen;
+    auto rand_float = [&gen](float min, float max) {
+        std::uniform_real_distribution<float> dis(min, max);
+        return dis(gen);
+    };
+
+    for (int i = 0; i < MR_MAX_OBJECTS; i++) {
+        add_object_sphere({{
+            rand_float(-50, 50),  //
+            rand_float(-30, 30),  //
+            rand_float(-70, -65), //
+            rand_float(0.5, 2)    //
+        }});
+    }
+}
+
 int main() {
     logs::log(logs::Level::Info, "Starting March! v%s", MARCH_VERSION);
 
@@ -53,21 +108,27 @@ int main() {
 
     diag::init(MR_TARGET_FPS);
 
-    Shader shader = LoadShader(NULL, resolve_resource_path("res/shaders/raymarch.glsl").data());
+    shader = LoadShader(NULL, resolve_resource_path("res/shaders/raymarch.glsl").data());
 
-    int res_uniform_loc = GetShaderLocation(shader, "u_resolution");
+    u_resolution_loc = GetShaderLocation(shader, "u_resolution");
+    u_object_count_loc = GetShaderLocation(shader, "u_object_count");
+
+    ssbo_objects = rlLoadShaderBuffer(sizeof(objects), objects, RL_DYNAMIC_DRAW);
+
+    test_add_spheres();
+    flush_objects();
 
     while (!WindowShouldClose()) {
-        float res_uniform_val[2] = {(float)GetScreenWidth(), (float)GetScreenHeight()};
-        SetShaderValue(shader, res_uniform_loc, res_uniform_val, SHADER_UNIFORM_VEC2);
+        float u_resolution_val[2] = {(float)GetScreenWidth(), (float)GetScreenHeight()};
+        SetShaderValue(shader, u_resolution_loc, u_resolution_val, SHADER_UNIFORM_VEC2);
 
         BeginDrawing();
 
         ClearBackground(WHITE);
 
         BeginShaderMode(shader);
+        rlBindShaderBuffer(ssbo_objects, MR_SSBO_INDEX_OBJECTS);
         DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), WHITE);
-        DrawCircle(100, 150, 50, ORANGE);
         EndShaderMode();
 
         EndDrawing();
