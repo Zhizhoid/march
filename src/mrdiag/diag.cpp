@@ -1,6 +1,6 @@
-#include "diag.hpp"
+#include "mrdiag.hpp"
+#include "mrlogs.hpp"
 #include <chrono>
-#include <logs.hpp>
 
 using namespace std::chrono_literals;
 

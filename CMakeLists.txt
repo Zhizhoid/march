@@ -13,6 +13,7 @@ target_compile_definitions(project_options INTERFACE
 add_subdirectory(deps/raylib)
 
 # internal libraries
+add_subdirectory(src/mrcommon)
 add_subdirectory(src/mrlogs)
 add_subdirectory(src/mrdiag)
 
@@ -22,6 +23,7 @@ target_link_libraries(march PRIVATE
     project_options
 
     # internal libraries
+    mrcommon
     mrlogs
     mrdiag
 
