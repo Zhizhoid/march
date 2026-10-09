@@ -111,7 +111,7 @@ void main() {
     vec3 p = eye_pos + ray_dir * depth; /* surface point */
     vec3 normal = estimate_normal(p);
 
-    vec3 light_dir = vec3(-1, 1, 1);
+    vec3 light_dir = normalize(vec3(-1, 1, 1));
     float light_intensity = 0.5;
 
     float lambertian = max(dot(normal, light_dir), 0) * light_intensity;
