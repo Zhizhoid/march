@@ -1,7 +1,7 @@
-#include "mrlogs.hpp"
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <mrlogs.hpp>
 
 using namespace std::string_literals;
 

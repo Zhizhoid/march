@@ -1,10 +1,12 @@
-#include "mrcommon.hpp"
-#include "mrdiag.hpp"
-#include "mrlogs.hpp"
-#include "raylib.h"
-#include "rlgl.h"
+#include <cstdint>
 #include <filesystem>
+#include <glm/glm.hpp>
+#include <mrcommon.hpp>
+#include <mrdiag.hpp>
+#include <mrlogs.hpp>
 #include <random>
+#include <raylib.h>
+#include <rlgl.h>
 #include <string_view>
 
 constexpr int MR_SCREEN_W = 800;
@@ -12,6 +14,8 @@ constexpr int MR_SCREEN_H = 450;
 constexpr int MR_TARGET_FPS = 180;
 constexpr int MR_MAX_OBJECTS = 256;
 constexpr unsigned int MR_SSBO_INDEX_OBJECTS = 0;
+
+static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
 
 void raylib_trace_log_func(int msgType, const char *text, va_list args) {
     logs::Level level = logs::Level::Error;
@@ -48,8 +52,8 @@ std::string resolve_resource_path(std::string_view resource_path) {
 }
 
 /* SYNC WITH GLSL! */
-struct ObjectDataSphere {
-    float pos_rad[4]; /* xyz - position, w - radius */
+struct alignas(16) ObjectDataSphere {
+    glm::vec4 pos_rad; /* xyz - position, w - radius */
 };
 
 Shader shader;
@@ -88,12 +92,12 @@ void test_add_spheres() {
     };
 
     for (int i = 0; i < MR_MAX_OBJECTS; i++) {
-        add_object_sphere({{
-            rand_float(-50, 50),  //
-            rand_float(-30, 30),  //
-            rand_float(-70, -65), //
-            rand_float(0.5, 2)    //
-        }});
+        add_object_sphere({glm::vec4( //
+            rand_float(-50, 50),      //
+            rand_float(-30, 30),      //
+            rand_float(-70, -65),     //
+            rand_float(0.5, 2)        //
+            )});
     }
 }
 

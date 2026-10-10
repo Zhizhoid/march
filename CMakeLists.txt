@@ -13,6 +13,8 @@ target_compile_definitions(project_options INTERFACE
 set(GRAPHICS "GRAPHICS_API_OPENGL_43" CACHE STRING "Graphics API" FORCE)
 add_subdirectory(deps/raylib)
 
+add_subdirectory(deps/glm)
+
 # internal libraries
 add_subdirectory(src/mrcommon)
 add_subdirectory(src/mrlogs)
@@ -30,6 +32,7 @@ target_link_libraries(march PRIVATE
 
     # external dependencies
     raylib
+    glm::glm
 )
 
 add_custom_target(copy_resources ALL
