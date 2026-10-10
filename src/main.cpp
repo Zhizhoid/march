@@ -15,7 +15,11 @@ constexpr int MR_SCREEN_W = 800;
 constexpr int MR_SCREEN_H = 450;
 constexpr int MR_TARGET_FPS = 180;
 constexpr int MR_MAX_OBJECTS = 256;
+
+/* SYNC WITH GLSL! */
 constexpr unsigned int MR_SSBO_INDEX_OBJECTS = 0;
+constexpr uint32_t MR_OBJECT_TYPE_SPHERE = 0;
+constexpr uint32_t MR_OBJECT_TYPE_ROUNDED_BOX = 1;
 
 static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
 
@@ -54,8 +58,43 @@ std::string resolve_resource_path(std::string_view resource_path) {
 }
 
 /* SYNC WITH GLSL! */
-struct alignas(16) ObjectDataSphere {
-    vec4 pos_rad; /* xyz - position, w - radius */
+struct alignas(16) ObjectData {
+    uint32_t type;
+    char _pad0[12]; /* 12 byte padding */
+    vec4 pos;       /* xyz - position, w - unused */
+    vec4 attr0;     /* arbitrary data */
+};
+
+struct ObjectSphere {
+    vec3 pos;
+    float r;
+
+    ObjectData get_data() {
+        return ObjectData{
+            MR_OBJECT_TYPE_SPHERE, //
+            {0},
+            vec4(pos, 0), //
+            vec4(r),
+        };
+    };
+};
+
+/**
+ * @brief rounded box with raduis r with dimensions (without rounded corners) equal to 2*b
+ */
+struct ObjectRoundedBox {
+    vec3 pos;
+    vec3 b;
+    float r;
+
+    ObjectData get_data() {
+        return ObjectData{
+            MR_OBJECT_TYPE_ROUNDED_BOX, //
+            {0},
+            vec4(pos, 0), //
+            vec4(b, r),
+        };
+    };
 };
 
 Shader shader;
@@ -63,10 +102,10 @@ int u_object_count_loc;
 int u_resolution_loc;
 unsigned int ssbo_objects;
 
-ObjectDataSphere objects[MR_MAX_OBJECTS];
+ObjectData objects[MR_MAX_OBJECTS];
 int obj_cnt = 0;
 
-Status add_object_sphere(ObjectDataSphere data) {
+Status add_object(ObjectData data) {
     if (obj_cnt >= MR_MAX_OBJECTS)
         return Status::ERROR;
 
@@ -78,28 +117,46 @@ Status add_object_sphere(ObjectDataSphere data) {
 
 void flush_objects() {
     /* may be optimized to update only the affected parts of the buffer, needs testing */
-    rlUpdateShaderBuffer(ssbo_objects, objects, sizeof(ObjectDataSphere) * obj_cnt, 0);
+    rlUpdateShaderBuffer(ssbo_objects, objects, sizeof(ObjectData) * obj_cnt, 0);
     SetShaderValue(shader, u_object_count_loc, &obj_cnt, SHADER_UNIFORM_INT);
 }
 
-void test_add_spheres() {
-    // add_object_sphere({{-5, -2, -10, 2}});
-    // add_object_sphere({{5, -2, -10, 2}});
-    // add_object_sphere({{2, -2, -100, 2}});
-
+void test_add_objects() {
     std::mt19937 gen;
     auto rand_float = [&gen](float min, float max) {
         std::uniform_real_distribution<float> dis(min, max);
         return dis(gen);
     };
 
-    for (int i = 0; i < MR_MAX_OBJECTS; i++) {
-        add_object_sphere({vec4(  //
-            rand_float(-50, 50),  //
-            rand_float(-30, 30),  //
-            rand_float(-70, -65), //
-            rand_float(0.5, 2)    //
-            )});
+    for (int i = 0; i < 100; i++) {
+        ObjectSphere sphere{
+            vec3(                    //
+                rand_float(-50, 50), //
+                rand_float(-30, 30), //
+                rand_float(-70, -65) //
+                ),
+            rand_float(0.5, 2) //
+        };
+
+        add_object(sphere.get_data());
+    }
+
+    for (int i = 0; i < 100; i++) {
+        ObjectRoundedBox box{
+            vec3(                    //
+                rand_float(-50, 50), //
+                rand_float(-30, 30), //
+                rand_float(-70, -65) //
+                ),
+            vec3(                 //
+                rand_float(1, 2), //
+                rand_float(1, 2), //
+                rand_float(1, 2)  //
+                ),
+            rand_float(0, 1) //
+        };
+
+        add_object(box.get_data());
     }
 }
 
@@ -121,7 +178,7 @@ int main() {
 
     ssbo_objects = rlLoadShaderBuffer(sizeof(objects), objects, RL_DYNAMIC_DRAW);
 
-    test_add_spheres();
+    test_add_objects();
     flush_objects();
 
     while (!WindowShouldClose()) {
