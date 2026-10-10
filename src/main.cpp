@@ -134,9 +134,9 @@ ObjectData objects[MR_MAX_OBJECTS];
 int obj_cnt = 0;
 
 /* TODO: add checking that scene depth has not been exceeded, probably on a higher level */
+/* TODO: when used in a non-test context - handle the error */
 Status add_object(ObjectData data) {
     if (obj_cnt >= MR_MAX_OBJECTS - 1) {
-        logs::log(logs::Level::Debug, "%s(): object limit (%d) exceeded", __func__, MR_MAX_OBJECTS);
         return Status::ERROR;
     }
 
@@ -167,8 +167,8 @@ void test_add_objects(vec3 cube_scene_offset) {
         ObjectData data = get_obj_data_sphere( //
             MR_OBJECT_OP_UNION,
             vec3(                    //
-                rand_float(-5, 5), //
-                rand_float(-3, 3), //
+                rand_float(-5, 5),   //
+                rand_float(-3, 3),   //
                 rand_float(-20, -15) //
                 ),
             rand_float(0.5, 1));
@@ -182,8 +182,8 @@ void test_add_objects(vec3 cube_scene_offset) {
         ObjectData data = get_obj_data_rounded_box( //
             MR_OBJECT_OP_UNION,
             vec3(                    //
-                rand_float(-5, 5), //
-                rand_float(-3, 3), //
+                rand_float(-5, 5),   //
+                rand_float(-3, 3),   //
                 rand_float(-20, -15) //
                 ),
             vec3(                 //
@@ -202,8 +202,8 @@ void test_add_objects(vec3 cube_scene_offset) {
         ObjectData data = get_obj_data_rounded_box( //
             MR_OBJECT_OP_UNION,
             vec3(                    //
-                rand_float(-5, 5), //
-                rand_float(-3, 3), //
+                rand_float(-5, 5),   //
+                rand_float(-3, 3),   //
                 rand_float(-20, -15) //
                 ),
             vec3(                 //
@@ -250,7 +250,7 @@ int main() {
 
     while (!WindowShouldClose()) {
         clear_objects();
-        test_add_objects(vec3(                      //
+        test_add_objects(vec3(                           //
             sin(test_get_time_since_start() * 2),        //
             sin(test_get_time_since_start() * 2 + 0.75), //
             sin(test_get_time_since_start() * 2 + 0.14)) //
