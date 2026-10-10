@@ -71,9 +71,9 @@ struct ObjectSphere {
 
     ObjectData get_data() {
         return ObjectData{
-            MR_OBJECT_TYPE_SPHERE, //
+            MR_OBJECT_TYPE_SPHERE,
             {0},
-            vec4(pos, 0), //
+            vec4(pos, 0),
             vec4(r),
         };
     };
@@ -89,9 +89,9 @@ struct ObjectRoundedBox {
 
     ObjectData get_data() {
         return ObjectData{
-            MR_OBJECT_TYPE_ROUNDED_BOX, //
+            MR_OBJECT_TYPE_ROUNDED_BOX,
             {0},
-            vec4(pos, 0), //
+            vec4(pos, 0),
             vec4(b, r),
         };
     };
@@ -135,7 +135,7 @@ void test_add_objects() {
                 rand_float(-30, 30), //
                 rand_float(-70, -65) //
                 ),
-            rand_float(0.5, 2) //
+            rand_float(0.5, 2),
         };
 
         add_object(sphere.get_data());
@@ -153,7 +153,7 @@ void test_add_objects() {
                 rand_float(1, 2), //
                 rand_float(1, 2)  //
                 ),
-            rand_float(0, 1) //
+            rand_float(0, 1),
         };
 
         add_object(box.get_data());
