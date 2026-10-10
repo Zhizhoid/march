@@ -1,16 +1,27 @@
 #version 430 core
 
 #define MR_SSBO_INDEX_OBJECTS 0
-#define MR_OBJECT_TYPE_SPHERE 0
-#define MR_OBJECT_TYPE_ROUNDED_BOX 1
+
+#define MR_OBJECT_TYPE_SCENE_BEG 0
+#define MR_OBJECT_TYPE_SCENE_END 1
+#define MR_OBJECT_TYPE_SPHERE 2
+#define MR_OBJECT_TYPE_ROUNDED_BOX 3
+
+#define MR_OBJECT_OP_NONE 0
+#define MR_OBJECT_OP_UNION 1
+#define MR_OBJECT_OP_INTERSECT 2
+#define MR_OBJECT_OP_SUBTRACT 3
+
+#define MR_MAX_SCENE_DEPTH 64
 
 const float INF = 1.0 / 0.0;
 
 struct ObjectData {
     uint type;
-    /* 12 byte padding */
-    vec4 pos;       /* xyz - position, w - unused */
-    vec4 attr0;     /* arbitrary data */
+    uint op;
+    /* 8 byte padding */
+    vec4 pos;
+    vec4 attr0;
 };
 
 in vec4 fragColor;
@@ -24,12 +35,14 @@ layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly buffer ssbo_objects {
     ObjectData objects[];
 };
 
-float smin(float a, float b, float k)
-{
-    k *= 1.0;
-    float r = exp2(-a / k) + exp2(-b / k);
-    return -(k * log2(r));
-}
+/* TODO: maybe different smin function */
+/* TODO: add other smooth variants */
+// float smin(float a, float b, float k)
+// {
+//     k *= 1.0;
+//     float r = exp2(-a / k) + exp2(-b / k);
+//     return -(k * log2(r));
+// }
 
 float union_sdf(float a, float b) {
     return min(a, b);
@@ -37,6 +50,10 @@ float union_sdf(float a, float b) {
 
 float intersect_sdf(float a, float b) {
     return max(a, b);
+}
+
+float subtract_sdf(float a, float b) {
+    return max(a, -b);
 }
 
 float sdf_sphere(vec3 p, float r) {
@@ -56,6 +73,7 @@ float sdf_object_rounded_box(vec3 p, ObjectData obj) {
     return sdf_rounded_box(p - obj.pos.xyz, obj.attr0.xyz, obj.attr0.w);
 }
 
+/* handles regular objects (not scene_beg/scene_end) */
 float sdf_object(vec3 p, ObjectData obj) {
     switch (obj.type) {
     case MR_OBJECT_TYPE_SPHERE:
@@ -67,22 +85,61 @@ float sdf_object(vec3 p, ObjectData obj) {
     }
 }
 
+float do_op(uint op, float a, float b) {
+    switch (op) {
+    case MR_OBJECT_OP_NONE:
+        return a;
+    case MR_OBJECT_OP_UNION:
+        return union_sdf(a, b);
+    case MR_OBJECT_OP_INTERSECT:
+        return intersect_sdf(a, b);
+    case MR_OBJECT_OP_SUBTRACT:
+        return subtract_sdf(a, b);
+    }
+}
+
+float dstack[MR_MAX_SCENE_DEPTH];
+
 float sdf_scene(vec3 p) {
-    float d = INF;
+    int scene_depth = 0;
+    dstack[0] = INF;
+
+    vec4 scene_offset_sum = vec4(0);
 
     for (int i = 0; i < u_object_count; i++) {
-        d = smin(
-            d,
-            sdf_object(p, objects[i]),
-            0.6
-        );
-        // d = union_sdf(
-        //     d,
-        //     sdf_object(p, objects[i])
-        // );
+        ObjectData obj = objects[i];
+
+        switch (obj.type) {
+        case MR_OBJECT_TYPE_SCENE_BEG:
+            if (scene_depth == MR_MAX_SCENE_DEPTH - 1) {
+                /* scene depth limit exceeded */
+                break;
+            }
+
+            scene_depth++;
+            dstack[scene_depth] = INF;
+            scene_offset_sum += obj.pos;
+            break;
+        case MR_OBJECT_TYPE_SCENE_END:
+            if (scene_depth == 0) {
+                /* invalid object buffer */
+                break;
+            }
+
+            scene_depth--;
+            scene_offset_sum -= obj.pos;
+
+            dstack[scene_depth] = do_op(obj.op, dstack[scene_depth], dstack[scene_depth + 1]);
+            break;
+        default:
+            obj.pos += scene_offset_sum;
+            dstack[scene_depth] = do_op(obj.op, dstack[scene_depth], sdf_object(p, obj));
+        }
     }
 
-    return d;
+    /* if there are less scene_end's the scene_beg's data scene_depth will be non-0 at this point */
+    /* this is not handled in any special way */
+    return dstack[0];
 }
 
 const int MAX_MARCHING_STEPS = 64;
