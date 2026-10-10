@@ -9,6 +9,8 @@
 #include <rlgl.h>
 #include <string_view>
 
+using namespace glm;
+
 constexpr int MR_SCREEN_W = 800;
 constexpr int MR_SCREEN_H = 450;
 constexpr int MR_TARGET_FPS = 180;
@@ -53,7 +55,7 @@ std::string resolve_resource_path(std::string_view resource_path) {
 
 /* SYNC WITH GLSL! */
 struct alignas(16) ObjectDataSphere {
-    glm::vec4 pos_rad; /* xyz - position, w - radius */
+    vec4 pos_rad; /* xyz - position, w - radius */
 };
 
 Shader shader;
@@ -92,11 +94,11 @@ void test_add_spheres() {
     };
 
     for (int i = 0; i < MR_MAX_OBJECTS; i++) {
-        add_object_sphere({glm::vec4( //
-            rand_float(-50, 50),      //
-            rand_float(-30, 30),      //
-            rand_float(-70, -65),     //
-            rand_float(0.5, 2)        //
+        add_object_sphere({vec4(  //
+            rand_float(-50, 50),  //
+            rand_float(-30, 30),  //
+            rand_float(-70, -65), //
+            rand_float(0.5, 2)    //
             )});
     }
 }
@@ -123,8 +125,8 @@ int main() {
     flush_objects();
 
     while (!WindowShouldClose()) {
-        float u_resolution_val[2] = {(float)GetScreenWidth(), (float)GetScreenHeight()};
-        SetShaderValue(shader, u_resolution_loc, u_resolution_val, SHADER_UNIFORM_VEC2);
+        vec2 u_resolution_val = vec2((float)GetScreenWidth(), (float)GetScreenHeight());
+        SetShaderValue(shader, u_resolution_loc, &u_resolution_val, SHADER_UNIFORM_VEC2);
 
         BeginDrawing();
 
