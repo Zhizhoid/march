@@ -10,7 +10,7 @@
 constexpr int MR_SCREEN_W = 800;
 constexpr int MR_SCREEN_H = 450;
 constexpr int MR_TARGET_FPS = 180;
-constexpr int MR_MAX_OBJECTS = 100;
+constexpr int MR_MAX_OBJECTS = 256;
 constexpr unsigned int MR_SSBO_INDEX_OBJECTS = 0;
 
 void raylib_trace_log_func(int msgType, const char *text, va_list args) {
