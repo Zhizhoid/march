@@ -9,6 +9,10 @@ target_compile_definitions(project_options INTERFACE
     MARCH_VERSION="${PROJECT_VERSION}"
 )
 
+# project_options_external library
+add_library(project_options_external INTERFACE)
+target_compile_features(project_options_external INTERFACE cxx_std_23)
+
 # external dependencies
 set(GRAPHICS "GRAPHICS_API_OPENGL_43" CACHE STRING "Graphics API" FORCE)
 add_subdirectory(deps/raylib)
@@ -19,6 +23,7 @@ add_subdirectory(deps/glm)
 add_subdirectory(src/mrcommon)
 add_subdirectory(src/mrlogs)
 add_subdirectory(src/mrdiag)
+add_subdirectory(src/mrimgui)
 
 # main executable
 add_executable(march src/main.cpp)
@@ -29,6 +34,7 @@ target_link_libraries(march PRIVATE
     mrcommon
     mrlogs
     mrdiag
+    mrimgui
 
     # external dependencies
     raylib
