@@ -76,17 +76,19 @@ std::string resolve_resource_path(std::string_view resource_path) {
 /* SYNC WITH GLSL! */
 struct alignas(16) ObjectData {
     uint32_t type;
-    uint32_t op;   /* operation */
-    char _pad0[8]; /* 8 byte padding */
-    vec4 pos;      /* xyz - scene-local position, w - unused */
-    vec4 attr0;    /* arbitrary data */
+    uint32_t op;     /* operation */
+    float op_factor; /* operation smoothing factor */
+    char _pad0[4];   /* 4 byte padding */
+    vec4 pos;        /* xyz - scene-local position, w - unused */
+    vec4 attr0;      /* arbitrary data */
 };
 
 // clang-format off
-ObjectData get_obj_data_sphere(uint32_t op, vec3 pos, float r) {
+ObjectData get_obj_data_sphere(uint32_t op, float op_factor, vec3 pos, float r) {
     return ObjectData{
         MR_OBJECT_TYPE_SPHERE,
         op,
+        op_factor,
         {},
         vec4(pos, 0),
         vec4(r),
@@ -94,30 +96,33 @@ ObjectData get_obj_data_sphere(uint32_t op, vec3 pos, float r) {
 }
 
 /* rounded box with raduis r with dimensions (without rounded corners) equal to 2*b */
-ObjectData get_obj_data_rounded_box(uint32_t op, vec3 pos, vec3 b, float r) {
+ObjectData get_obj_data_rounded_box(uint32_t op, float op_factor, vec3 pos, vec3 b, float r) {
     return ObjectData{
         MR_OBJECT_TYPE_ROUNDED_BOX,
         op,
+        op_factor,
         {},
         vec4(pos, 0),
         vec4(b, r),
     };
 }
 
-ObjectData get_obj_data_scene_beg(uint32_t op, vec3 pos) {
+ObjectData get_obj_data_scene_beg(uint32_t op, float op_factor, vec3 pos) {
     return ObjectData{
         MR_OBJECT_TYPE_SCENE_BEG,
         op,
+        op_factor,
         {},
         vec4(pos, 0),
         {},
     };
 }
 
-ObjectData get_obj_data_scene_end(uint32_t op, vec3 pos) {
+ObjectData get_obj_data_scene_end(uint32_t op, float op_factor, vec3 pos) {
     return ObjectData{
         MR_OBJECT_TYPE_SCENE_END,
         op,
+        op_factor,
         {},
         vec4(pos, 0),
         {},
@@ -157,69 +162,72 @@ void flush_objects() {
     SetShaderValue(shader, u_object_count_loc, &obj_cnt, SHADER_UNIFORM_INT);
 }
 
-void test_add_objects(vec3 cube_scene_offset) {
+void test_add_objects(vec3 x) {
     std::mt19937 gen;
-    auto rand_float = [&gen](float min, float max) {
+    auto test_rand_float = [&gen](float min, float max) {
         std::uniform_real_distribution<float> dis(min, max);
         return dis(gen);
     };
 
     for (int i = 0; i < 100; i++) {
         ObjectData data = get_obj_data_sphere( //
-            MR_OBJECT_OP_UNION,
-            vec3(                    //
-                rand_float(-5, 5),   //
-                rand_float(-3, 3),   //
-                rand_float(-20, -15) //
+            MR_OBJECT_OP_UNION,                //
+            0.05,                              //
+            vec3(                              //
+                test_rand_float(-5, 5),        //
+                test_rand_float(-3, 3),        //
+                test_rand_float(-20, -15)      //
                 ),
-            rand_float(0.5, 1));
+            test_rand_float(0.5, 1));
 
         add_object(data);
     }
 
-    add_object(get_obj_data_scene_beg(MR_OBJECT_OP_INTERSECT, cube_scene_offset));
+    add_object(get_obj_data_scene_beg(MR_OBJECT_OP_INTERSECT, 0.0, x));
 
     for (int i = 0; i < 50; i++) {
         ObjectData data = get_obj_data_rounded_box( //
-            MR_OBJECT_OP_UNION,
-            vec3(                    //
-                rand_float(-5, 5),   //
-                rand_float(-3, 3),   //
-                rand_float(-20, -15) //
+            MR_OBJECT_OP_UNION,                     //
+            0.0,                                    //
+            vec3(                                   //
+                test_rand_float(-5, 5),             //
+                test_rand_float(-3, 3),             //
+                test_rand_float(-20, -15)           //
                 ),
-            vec3(                 //
-                rand_float(1, 2), //
-                rand_float(1, 2), //
-                rand_float(1, 2)  //
+            vec3(                      //
+                test_rand_float(1, 2), //
+                test_rand_float(1, 2), //
+                test_rand_float(1, 2)  //
                 ),
-            rand_float(0, 1));
+            test_rand_float(0, 1));
 
         add_object(data);
     }
 
-    add_object(get_obj_data_scene_beg(MR_OBJECT_OP_INTERSECT, -0.9f * cube_scene_offset));
+    add_object(get_obj_data_scene_beg(MR_OBJECT_OP_INTERSECT, 0.0, -0.9f * x));
 
     for (int i = 0; i < 50; i++) {
         ObjectData data = get_obj_data_rounded_box( //
-            MR_OBJECT_OP_UNION,
-            vec3(                    //
-                rand_float(-5, 5),   //
-                rand_float(-3, 3),   //
-                rand_float(-20, -15) //
+            MR_OBJECT_OP_UNION,                     //
+            0.0,                                    //
+            vec3(                                   //
+                test_rand_float(-5, 5),             //
+                test_rand_float(-3, 3),             //
+                test_rand_float(-20, -15)           //
                 ),
-            vec3(                 //
-                rand_float(2, 4), //
-                rand_float(2, 4), //
-                rand_float(2, 4)  //
+            vec3(                      //
+                test_rand_float(2, 4), //
+                test_rand_float(2, 4), //
+                test_rand_float(2, 4)  //
                 ),
-            rand_float(0, 1));
+            test_rand_float(0, 1));
 
         add_object(data);
     }
 
-    add_object(get_obj_data_scene_end(MR_OBJECT_OP_INTERSECT, -0.9f * cube_scene_offset));
+    add_object(get_obj_data_scene_end(MR_OBJECT_OP_INTERSECT, 0.0, -0.9f * x));
 
-    add_object(get_obj_data_scene_end(MR_OBJECT_OP_INTERSECT, cube_scene_offset));
+    add_object(get_obj_data_scene_end(MR_OBJECT_OP_INTERSECT, 0.0, x));
 }
 
 float test_get_time_since_start() {

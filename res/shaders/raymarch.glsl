@@ -1,5 +1,6 @@
 #version 430 core
 
+/* shared defines */
 #define MR_SSBO_INDEX_OBJECTS 0
 
 #define MR_OBJECT_TYPE_SCENE_BEG 0
@@ -14,12 +15,21 @@
 
 #define MR_MAX_SCENE_DEPTH 64
 
+/* constants */
 const float INF = 1.0 / 0.0;
+
+const float EPSILON_RAYMARCH_DIST = 1e-2;
+const float EPSILON_NORMALS = 1e-2;
+const float EPSILON_TINY = 1e-20;
+
+const int MAX_MARCHING_STEPS = 64;
+const float MARCHING_END = 1000;
 
 struct ObjectData {
     uint type;
     uint op;
-    /* 8 byte padding */
+    float op_factor;
+    /* 4 byte padding */
     vec4 pos;
     vec4 attr0;
 };
@@ -36,25 +46,27 @@ layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly buffer ssbo_objects {
     ObjectData objects[];
 };
 
-/* TODO: maybe different smin function */
-/* TODO: add other smooth variants */
-// float smin(float a, float b, float k)
-// {
-//     k *= 1.0;
-//     float r = exp2(-a / k) + exp2(-b / k);
-//     return -(k * log2(r));
-// }
+/* TODO: maybe add other smooth min functions */
 
-float union_sdf(float a, float b) {
-    return min(a, b);
+/* quadratic polynomial */
+/* near-zero k results in non-smooth min */
+float smin(float a, float b, float k)
+{
+    k *= 4.0;
+    float h = max(k-abs(a-b), 0.0) / max(k, EPSILON_TINY);
+    return min(a,b) - h * h * k * (1.0 / 4.0);
 }
 
-float intersect_sdf(float a, float b) {
-    return max(a, b);
+float union_sdf(float a, float b, float k) {
+    return smin(a, b, k);
 }
 
-float subtract_sdf(float a, float b) {
-    return max(a, -b);
+float intersect_sdf(float a, float b, float k) {
+    return -smin(-a, -b, k);
+}
+
+float subtract_sdf(float a, float b, float k) {
+    return -smin(-a, b, k);
 }
 
 float sdf_sphere(vec3 p, float r) {
@@ -86,16 +98,16 @@ float sdf_object(vec3 p, ObjectData obj) {
     }
 }
 
-float do_op(uint op, float a, float b) {
+float do_op(uint op, float a, float b, float k) {
     switch (op) {
     case MR_OBJECT_OP_NONE:
         return a;
     case MR_OBJECT_OP_UNION:
-        return union_sdf(a, b);
+        return union_sdf(a, b, k);
     case MR_OBJECT_OP_INTERSECT:
-        return intersect_sdf(a, b);
+        return intersect_sdf(a, b, k);
     case MR_OBJECT_OP_SUBTRACT:
-        return subtract_sdf(a, b);
+        return subtract_sdf(a, b, k);
     }
 }
 
@@ -130,11 +142,11 @@ float sdf_root(vec3 p) {
             scene_depth--;
             scene_offset_sum -= obj.pos;
 
-            dstack[scene_depth] = do_op(obj.op, dstack[scene_depth], dstack[scene_depth + 1]);
+            dstack[scene_depth] = do_op(obj.op, dstack[scene_depth], dstack[scene_depth + 1], obj.op_factor);
             break;
         default:
             obj.pos += scene_offset_sum;
-            dstack[scene_depth] = do_op(obj.op, dstack[scene_depth], sdf_object(p, obj));
+            dstack[scene_depth] = do_op(obj.op, dstack[scene_depth], sdf_object(p, obj), obj.op_factor);
         }
     }
 
@@ -143,10 +155,6 @@ float sdf_root(vec3 p) {
     return dstack[0];
 }
 
-const int MAX_MARCHING_STEPS = 64;
-const float EPSILON = 0.01;
-const float END = 1000;
-
 float march_ray(vec3 eye_pos, vec3 ray_dir, out bool hit) {
     float depth = 0;
 
@@ -154,14 +162,14 @@ float march_ray(vec3 eye_pos, vec3 ray_dir, out bool hit) {
     for (i = 0; i < MAX_MARCHING_STEPS; i++) {
         float dist = sdf_root(eye_pos + ray_dir * depth);
 
-        if (dist < EPSILON) {
+        if (dist < EPSILON_RAYMARCH_DIST) {
             hit = true;
             return depth;
         }
 
         depth += dist;
 
-        if (depth >= END) {
+        if (depth >= MARCHING_END) {
             hit = false;
             return INF;
         }
@@ -172,7 +180,7 @@ float march_ray(vec3 eye_pos, vec3 ray_dir, out bool hit) {
 }
 
 vec3 estimate_normal(vec3 p) {
-    float e = EPSILON;
+    float e = EPSILON_NORMALS;
     return normalize(vec3(
         sdf_root(vec3(p.x + e, p.y, p.z)) - sdf_root(vec3(p.x - e, p.y, p.z)),
         sdf_root(vec3(p.x, p.y + e, p.z)) - sdf_root(vec3(p.x, p.y - e, p.z)),
