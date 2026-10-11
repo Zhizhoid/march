@@ -30,6 +30,7 @@ out vec4 out_color;
 
 uniform int u_object_count;
 uniform vec2 u_resolution;
+uniform vec4 u_bg_color;
 
 layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly buffer ssbo_objects {
     ObjectData objects[];
@@ -100,7 +101,7 @@ float do_op(uint op, float a, float b) {
 
 float dstack[MR_MAX_SCENE_DEPTH];
 
-float sdf_scene(vec3 p) {
+float sdf_root(vec3 p) {
     int scene_depth = 0;
     dstack[0] = INF;
 
@@ -146,33 +147,36 @@ const int MAX_MARCHING_STEPS = 64;
 const float EPSILON = 0.01;
 const float END = 1000;
 
-float march_ray(vec3 eye_pos, vec3 ray_dir) {
+float march_ray(vec3 eye_pos, vec3 ray_dir, out bool hit) {
     float depth = 0;
 
     int i;
     for (i = 0; i < MAX_MARCHING_STEPS; i++) {
-        float dist = sdf_scene(eye_pos + ray_dir * depth);
+        float dist = sdf_root(eye_pos + ray_dir * depth);
 
         if (dist < EPSILON) {
+            hit = true;
             return depth;
         }
 
         depth += dist;
 
         if (depth >= END) {
+            hit = false;
             return INF;
         }
     }
 
+    hit = false;
     return INF;
 }
 
 vec3 estimate_normal(vec3 p) {
     float e = EPSILON;
     return normalize(vec3(
-        sdf_scene(vec3(p.x + e, p.y, p.z)) - sdf_scene(vec3(p.x - e, p.y, p.z)),
-        sdf_scene(vec3(p.x, p.y + e, p.z)) - sdf_scene(vec3(p.x, p.y - e, p.z)),
-        sdf_scene(vec3(p.x, p.y, p.z + e)) - sdf_scene(vec3(p.x, p.y, p.z - e))
+        sdf_root(vec3(p.x + e, p.y, p.z)) - sdf_root(vec3(p.x - e, p.y, p.z)),
+        sdf_root(vec3(p.x, p.y + e, p.z)) - sdf_root(vec3(p.x, p.y - e, p.z)),
+        sdf_root(vec3(p.x, p.y, p.z + e)) - sdf_root(vec3(p.x, p.y, p.z - e))
     ));
 }
 
@@ -184,7 +188,14 @@ void main() {
     vec3 eye_pos = vec3(0, 0, 0);
     vec3 ray_dir = normalize(vec3(uv_centered, -1));
 
-    float depth = march_ray(eye_pos, ray_dir);
+    bool hit;
+    float depth = march_ray(eye_pos, ray_dir, hit);
+
+    if (!hit) {
+        out_color = u_bg_color;
+        return;
+    }
+
     vec3 p = eye_pos + ray_dir * depth; /* surface point */
     vec3 normal = estimate_normal(p);
 

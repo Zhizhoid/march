@@ -128,6 +128,7 @@ ObjectData get_obj_data_scene_end(uint32_t op, vec3 pos) {
 Shader shader;
 int u_object_count_loc;
 int u_resolution_loc;
+int u_bg_color_loc;
 unsigned int ssbo_objects;
 
 ObjectData objects[MR_MAX_OBJECTS];
@@ -245,8 +246,12 @@ int main() {
 
     u_resolution_loc = GetShaderLocation(shader, "u_resolution");
     u_object_count_loc = GetShaderLocation(shader, "u_object_count");
+    u_bg_color_loc = GetShaderLocation(shader, "u_bg_color");
 
     ssbo_objects = rlLoadShaderBuffer(sizeof(objects), objects, RL_DYNAMIC_DRAW);
+
+    vec4 bg_color = vec4(0.125, 0.125, 0.175, 1);
+    SetShaderValue(shader, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
 
     while (!WindowShouldClose()) {
         clear_objects();
@@ -257,8 +262,8 @@ int main() {
         );
         flush_objects();
 
-        vec2 u_resolution_val = vec2((float)GetScreenWidth(), (float)GetScreenHeight());
-        SetShaderValue(shader, u_resolution_loc, &u_resolution_val, SHADER_UNIFORM_VEC2);
+        vec2 resolution = vec2((float)GetScreenWidth(), (float)GetScreenHeight());
+        SetShaderValue(shader, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
 
         BeginDrawing();
 
