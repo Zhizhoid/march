@@ -12,8 +12,8 @@
 
 using namespace glm;
 
-constexpr int MR_SCREEN_W = 800;
-constexpr int MR_SCREEN_H = 450;
+constexpr int MR_INITIAL_SCREEN_W = 800;
+constexpr int MR_INITIAL_SCREEN_H = 450;
 constexpr int MR_TARGET_FPS = 180;
 constexpr int MR_MAX_OBJECTS = 256;
 
@@ -237,7 +237,7 @@ int main() {
     SetTraceLogCallback(raylib_trace_log_func);
 
     SetConfigFlags(FLAG_WINDOW_RESIZABLE); /* TODO: fix rendering while resizing */
-    InitWindow(MR_SCREEN_W, MR_SCREEN_H, "March!");
+    InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "March!");
     SetTargetFPS(MR_TARGET_FPS);
 
     diag::init(MR_TARGET_FPS);
