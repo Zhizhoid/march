@@ -1,14 +1,17 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
-#include <glm/glm.hpp>
+#include <random>
+#include <string_view>
+
 #include <mrcommon.hpp>
 #include <mrdiag.hpp>
 #include <mrlogs.hpp>
-#include <random>
+
 #include <raylib.h>
 #include <rlgl.h>
-#include <string_view>
+
+#include <glm/glm.hpp>
 
 using namespace glm;
 
@@ -287,8 +290,9 @@ int main() {
         diag::update_fps(GetFPS(), GetFrameTime());
     }
 
-    UnloadShader(shader);
 
+    rlUnloadShaderBuffer(ssbo_objects);
+    UnloadShader(shader);
     CloseWindow();
 
     logs::log(logs::Level::Info, "March! v%s stopped successfully", MARCH_VERSION);
