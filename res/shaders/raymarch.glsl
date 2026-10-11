@@ -1,5 +1,8 @@
 #version 430 core
 
+/* TODO: inject MR_DEBUG_SHADERS before compilation */
+// #define MR_DEBUG_SHADERS
+
 /* shared defines */
 #define MR_SSBO_INDEX_OBJECTS 0
 
@@ -23,7 +26,7 @@ const float EPSILON_NORMALS = 1e-2;
 const float EPSILON_TINY = 1e-20;
 
 const int MAX_MARCHING_STEPS = 64;
-const float MARCHING_END = 1000;
+const float MARCHING_END = 1000.0;
 
 struct ObjectData {
     uint type;
@@ -79,7 +82,7 @@ float sdf_object_sphere(vec3 p, ObjectData obj) {
 
 float sdf_rounded_box(vec3 p, vec3 b, float r) {
     vec3 q = abs(p) - b + r;
-    return length(max(q, 0)) + min(max(q.x, max(q.y, q.z)), 0) - r;
+    return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
 }
 
 float sdf_object_rounded_box(vec3 p, ObjectData obj) {
@@ -113,31 +116,42 @@ float do_op(uint op, float a, float b, float k) {
 
 float dstack[MR_MAX_SCENE_DEPTH];
 
+#ifdef MR_DEBUG_SHADERS
+bool err_flag = false;
+#endif /* MR_DEBUG_SHADERS */
+
+/* may set error if MR_DEBUG_SHADERS is defined */
 float sdf_root(vec3 p) {
     int scene_depth = 0;
     dstack[0] = INF;
 
-    vec4 scene_offset_sum = vec4(0);
+    vec4 scene_offset_sum = vec4(0.0);
 
     for (int i = 0; i < u_object_count; i++) {
         ObjectData obj = objects[i];
 
         switch (obj.type) {
         case MR_OBJECT_TYPE_SCENE_BEG:
+#ifdef MR_DEBUG_SHADERS
             if (scene_depth == MR_MAX_SCENE_DEPTH - 1) {
                 /* scene depth limit exceeded */
-                break;
+                err_flag = true;
+                return INF;
             }
+#endif /* MR_DEBUG_SHADERS */
 
             scene_depth++;
             dstack[scene_depth] = INF;
             scene_offset_sum += obj.pos;
             break;
         case MR_OBJECT_TYPE_SCENE_END:
+#ifdef MR_DEBUG_SHADERS
             if (scene_depth == 0) {
                 /* invalid object buffer */
-                break;
+                err_flag = true;
+                return INF;
             }
+#endif /* MR_DEBUG_SHADERS */
 
             scene_depth--;
             scene_offset_sum -= obj.pos;
@@ -150,17 +164,28 @@ float sdf_root(vec3 p) {
         }
     }
 
-    /* if there are less scene_end's the scene_beg's data scene_depth will be non-0 at this point */
-    /* this is not handled in any special way */
+#ifdef MR_DEBUG_SHADERS
+    if (scene_depth != 0) {
+        /* there are less scene_end's the scene_beg's */
+        err_flag = true;
+        return INF;
+    }
+#endif /* MR_DEBUG_SHADERS */
+
     return dstack[0];
 }
 
+/* may set error if MR_DEBUG_SHADERS is defined */
 float march_ray(vec3 eye_pos, vec3 ray_dir, out bool hit) {
-    float depth = 0;
+    float depth = 0.0;
 
     int i;
     for (i = 0; i < MAX_MARCHING_STEPS; i++) {
         float dist = sdf_root(eye_pos + ray_dir * depth);
+
+#ifdef MR_DEBUG_SHADERS
+        if (err_flag) return INF;
+#endif /* MR_DEBUG_SHADERS */
 
         if (dist < EPSILON_RAYMARCH_DIST) {
             hit = true;
@@ -179,6 +204,7 @@ float march_ray(vec3 eye_pos, vec3 ray_dir, out bool hit) {
     return INF;
 }
 
+/* may set error if MR_DEBUG_SHADERS is defined */
 vec3 estimate_normal(vec3 p) {
     float e = EPSILON_NORMALS;
     return normalize(vec3(
@@ -188,16 +214,30 @@ vec3 estimate_normal(vec3 p) {
     ));
 }
 
+#ifdef MR_DEBUG_SHADERS
+vec4 get_err_color(vec2 uv_centered) {
+    float x = clamp(sign(uv_centered.x * uv_centered.y), 0.0, 1.0);
+    return vec4(x, 0.0, x, 1);
+}
+#endif /* MR_DEBUG_SHADERS */
+
 void main() {
     vec2 uv = gl_FragCoord.xy / u_resolution.y;
 
     vec2 uv_centered = uv - (u_resolution / u_resolution.y) * 0.5;
 
-    vec3 eye_pos = vec3(0, 0, 0);
-    vec3 ray_dir = normalize(vec3(uv_centered, -1));
+    vec3 eye_pos = vec3(0.0, 0.0, 0.0);
+    vec3 ray_dir = normalize(vec3(uv_centered, -1.0));
 
     bool hit;
     float depth = march_ray(eye_pos, ray_dir, hit);
+
+#ifdef MR_DEBUG_SHADERS
+    if (err_flag) {
+        out_color = get_err_color(uv_centered);
+        return;
+    }
+#endif /* MR_DEBUG_SHADERS */
 
     if (!hit) {
         out_color = u_bg_color;
@@ -207,10 +247,17 @@ void main() {
     vec3 p = eye_pos + ray_dir * depth; /* surface point */
     vec3 normal = estimate_normal(p);
 
-    vec3 light_dir = normalize(vec3(-1, 1, 1));
+#ifdef MR_DEBUG_SHADERS
+    if (err_flag) {
+        out_color = get_err_color(uv_centered);
+        return;
+    }
+#endif /* MR_DEBUG_SHADERS */
+
+    vec3 light_dir = normalize(vec3(-1.0, 1.0, 1.0));
     float light_intensity = 0.5;
 
-    float lambertian = max(dot(normal, light_dir), 0) * light_intensity;
+    float lambertian = max(dot(normal, light_dir), 0.0) * light_intensity;
 
     out_color = vec4(vec3(lambertian), 1);
 }
