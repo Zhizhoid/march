@@ -179,8 +179,7 @@ float sdf_root(vec3 p) {
 float march_ray(vec3 eye_pos, vec3 ray_dir, out bool hit) {
     float depth = 0.0;
 
-    int i;
-    for (i = 0; i < MAX_MARCHING_STEPS; i++) {
+    for (int i = 0; i < MAX_MARCHING_STEPS; i++) {
         float dist = sdf_root(eye_pos + ray_dir * depth);
 
 #ifdef MR_DEBUG_SHADERS
