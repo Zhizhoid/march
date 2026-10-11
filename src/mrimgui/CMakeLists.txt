@@ -7,6 +7,7 @@ add_library(mrimgui
     ${CMAKE_SOURCE_DIR}/deps/imgui/imgui_draw.cpp
     ${CMAKE_SOURCE_DIR}/deps/imgui/imgui_tables.cpp
     ${CMAKE_SOURCE_DIR}/deps/imgui/imgui_widgets.cpp
+    ${CMAKE_SOURCE_DIR}/deps/imgui/imgui_demo.cpp
 
     ${CMAKE_SOURCE_DIR}/deps/rlImGui/rlImGui.cpp
 )

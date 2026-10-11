@@ -13,6 +13,10 @@
 
 #include <glm/glm.hpp>
 
+#include <imgui.h>
+
+#include <rlImGui.h>
+
 using namespace glm;
 
 constexpr int MR_INITIAL_SCREEN_W = 800;
@@ -251,6 +255,8 @@ int main() {
     InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "March!");
     SetTargetFPS(MR_TARGET_FPS);
 
+    rlImGuiSetup(true);
+
     diag::init(MR_TARGET_FPS);
 
     shader = LoadShader(NULL, resolve_resource_path("res/shaders/raymarch.glsl").data());
@@ -285,6 +291,11 @@ int main() {
         DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), WHITE);
         EndShaderMode();
 
+        rlImGuiBegin();
+        bool open = true;
+        ImGui::ShowDemoWindow(&open);
+        rlImGuiEnd();
+
         EndDrawing();
 
         diag::update_fps(GetFPS(), GetFrameTime());
@@ -293,6 +304,7 @@ int main() {
 
     rlUnloadShaderBuffer(ssbo_objects);
     UnloadShader(shader);
+    rlImGuiShutdown();
     CloseWindow();
 
     logs::log(logs::Level::Info, "March! v%s stopped successfully", MARCH_VERSION);
