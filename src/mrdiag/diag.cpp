@@ -13,7 +13,7 @@ void init(int target_fps) {
 }
 
 /**
- * @brief Update FPS diagnostics state. Must be called every frame.
+ * @brief Updates FPS diagnostics state. Must be called every frame.
  *
  * @param fps
  * @param frame_time

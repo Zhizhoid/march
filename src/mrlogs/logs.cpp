@@ -23,7 +23,7 @@ static constexpr const char *level_to_str(Level level) {
 }
 
 /**
- * @brief turns "...\\n..." into "...\\n>>...>| ..." (for each '\\n')
+ * @brief Turns "...\\n..." into "...\\n>>...>| ..." (for each '\\n').
  *
  * @param s
  * @param offset offset after each line break !including the space!
