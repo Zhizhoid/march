@@ -3,6 +3,9 @@
 #include <imgui.h>
 #include <rlImGui.h>
 
+/* TODO: maybe add selectable color theme */
+/* TODO: use different font */
+/* TODO: customize styles */
 namespace ui {
 
 EditorState state;
@@ -62,8 +65,9 @@ static void show_object_properties() {
 
 /* TODO: maybe define minimum width for columns */
 static void show_main_layout() {
-    ImGuiTableFlags table_flags = ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_Resizable |
-                                  ImGuiTableFlags_BordersOuter | ImGuiTableFlags_BordersInner;
+    /* ImGuiTableFlags_Resizable forces ImGuiTableFlags_BordersInnerV even if it is not present */
+    ImGuiTableFlags table_flags =
+        ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV;
 
     if (ImGui::BeginTable("main_layout", 3, table_flags)) {
         ImGui::TableSetupColumn("column_object_list", ImGuiTableColumnFlags_WidthFixed, 250);
@@ -122,7 +126,13 @@ static void show_main() {
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
 
-    if (ImGui::Begin("Main###main", NULL, flags)) {
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0);
+    bool ret = ImGui::Begin("Main###main", NULL, flags);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleVar();
+
+    if (ret) {
         /* TODO: add shortcuts to actions in menu bar */
         if (ImGui::BeginMenuBar()) {
             show_menu_bar();
@@ -142,7 +152,12 @@ void draw_ui() {
     // rlImGuiEnd();
     // return;
 
+    /* remove padding for all tables, because they are used for layout */
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(0, 0));
+
     show_main();
+
+    ImGui::PopStyleVar();
 
     rlImGuiEnd();
 }
