@@ -7,15 +7,12 @@
 #include <mrcommon.hpp>
 #include <mrdiag.hpp>
 #include <mrlogs.hpp>
+#include <mrui.hpp>
 
 #include <raylib.h>
 #include <rlgl.h>
 
 #include <glm/glm.hpp>
-
-#include <imgui.h>
-
-#include <rlImGui.h>
 
 using namespace glm;
 
@@ -246,6 +243,19 @@ float test_get_time_since_start() {
     return a.count();
 }
 
+void update_scene() {
+    clear_objects();
+    test_add_objects(vec3(                           //
+        sin(test_get_time_since_start() * 2),        //
+        sin(test_get_time_since_start() * 2 + 0.75), //
+        sin(test_get_time_since_start() * 2 + 0.14)) //
+    );
+    flush_objects();
+
+    vec2 resolution = vec2((float)GetScreenWidth(), (float)GetScreenHeight());
+    SetShaderValue(shader, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
+}
+
 int main() {
     logs::log(logs::Level::Info, "Starting March! v%s", MARCH_VERSION);
 
@@ -255,7 +265,7 @@ int main() {
     InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "March!");
     SetTargetFPS(MR_TARGET_FPS);
 
-    rlImGuiSetup(true);
+    ui::init();
 
     diag::init(MR_TARGET_FPS);
 
@@ -271,40 +281,32 @@ int main() {
     SetShaderValue(shader, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
 
     while (!WindowShouldClose()) {
-        clear_objects();
-        test_add_objects(vec3(                           //
-            sin(test_get_time_since_start() * 2),        //
-            sin(test_get_time_since_start() * 2 + 0.75), //
-            sin(test_get_time_since_start() * 2 + 0.14)) //
-        );
-        flush_objects();
-
-        vec2 resolution = vec2((float)GetScreenWidth(), (float)GetScreenHeight());
-        SetShaderValue(shader, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
+        update_scene();
 
         BeginDrawing();
 
         ClearBackground(WHITE);
 
-        BeginShaderMode(shader);
-        rlBindShaderBuffer(ssbo_objects, MR_SSBO_INDEX_OBJECTS);
-        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), WHITE);
-        EndShaderMode();
+        // BeginShaderMode(shader);
+        // rlBindShaderBuffer(ssbo_objects, MR_SSBO_INDEX_OBJECTS);
+        // DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), WHITE);
+        // EndShaderMode();
 
-        rlImGuiBegin();
         bool open = true;
-        ImGui::ShowDemoWindow(&open);
-        rlImGuiEnd();
+        ui::draw_ui(&open);
 
         EndDrawing();
 
         diag::update_fps(GetFPS(), GetFrameTime());
+
+        if (!open)
+            break;
     }
 
+    ui::deinit();
 
     rlUnloadShaderBuffer(ssbo_objects);
     UnloadShader(shader);
-    rlImGuiShutdown();
     CloseWindow();
 
     logs::log(logs::Level::Info, "March! v%s stopped successfully", MARCH_VERSION);

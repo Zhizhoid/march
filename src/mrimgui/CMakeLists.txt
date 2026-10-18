@@ -15,4 +15,5 @@ target_include_directories(mrimgui PUBLIC
     ${CMAKE_SOURCE_DIR}/deps/imgui
     ${CMAKE_SOURCE_DIR}/deps/rlImGui
 )
-target_link_libraries(mrimgui PRIVATE project_options_external raylib)
+target_link_libraries(mrimgui PRIVATE project_options_external)
+target_link_libraries(mrimgui PUBLIC raylib)
