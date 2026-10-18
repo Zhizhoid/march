@@ -66,7 +66,7 @@ void vlog(Level level, const char *format_str, va_list args) {
     std::string fmt_final = prefix + format_str;
 
     // + 1 for terminator
-    size_t buf_size = vsnprintf(nullptr, 0, fmt_final.c_str(), args) + 1;
+    size_t buf_size = vsnprintf(NULL, 0, fmt_final.c_str(), args) + 1;
     char *buf = new char[buf_size];
 
     // not using vsnprintf since buf size is calculated by vsnprintf
