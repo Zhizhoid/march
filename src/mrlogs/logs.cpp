@@ -1,10 +1,14 @@
+#include <mrlogs.hpp>
+
+#include <string>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
-#include <mrlogs.hpp>
 
 using namespace std::string_literals;
 
+// TODO: maybe add timestamp to logs
+// TODO: maybe change where the logs are written to
 namespace logs {
 
 static constexpr const char *level_to_str(Level level) {

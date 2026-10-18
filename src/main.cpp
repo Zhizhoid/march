@@ -41,6 +41,7 @@ constexpr int MR_MAX_OBJECTS = 256;
 
 static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
 
+/* TODO: maybe info raylib logs should be logged as debug */
 void raylib_trace_log_func(int msgType, const char *text, va_list args) {
     logs::Level level = logs::Level::Error;
 
@@ -254,6 +255,7 @@ void update_scene() {
     flush_objects();
 }
 
+/* TODO: maybe add an option to render in half resolution when something is moving or windows is being resized */
 /* TODO: maybe add an option to only reload the texture if user finished resizing the window */
 void update_viewport_resolution() {
     int w = ui::get_state()->from.viewport_width;

@@ -1,10 +1,8 @@
 #pragma once
 
-#include <string>
+#include <cstdarg>
 
 namespace logs {
-
-// TODO: add timestamp to logs
 
 enum class Level {
     Debug = 0,

@@ -1,5 +1,6 @@
-#include <chrono>
 #include <mrdiag.hpp>
+
+#include <chrono>
 #include <mrlogs.hpp>
 
 using namespace std::chrono_literals;
