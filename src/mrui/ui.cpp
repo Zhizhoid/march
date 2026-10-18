@@ -5,6 +5,16 @@
 
 namespace ui {
 
+EditorState state;
+
+static void init_state() {
+    state.to.viewport_texture = NULL;
+
+    state.from.open = true;
+    state.from.viewport_width = -1;
+    state.from.viewport_height = -1;
+}
+
 /**
  * @brief Initializes the UI library.
  *
@@ -16,6 +26,8 @@ void init() {
     /* TODO: decide if imgui.ini is needed */
     ImGui::GetIO().IniFilename = NULL;
     /* TODO: maybe setup logging */
+
+    init_state();
 }
 
 void deinit() {
@@ -28,8 +40,19 @@ static void show_object_list() {
 }
 
 static void show_viewport() {
-    /* TODO */
-    ImGui::Text("TODO: viewport");
+    if (state.to.viewport_texture != NULL) {
+        /* TODO: maybe fit differently, so that there is no empth space */
+        rlImGuiImageRenderTextureFit(state.to.viewport_texture, true);
+    } else {
+        ImGui::Text("Viewport texture is not available");
+    }
+
+    /* TODO: maybe should be multiplied by some dpi factor */
+    ImVec2 viewport_resolution = ImGui::GetWindowSize();
+
+    /* update state for next frame */
+    state.from.viewport_width = (int)viewport_resolution.x;
+    state.from.viewport_height = (int)viewport_resolution.y;
 }
 
 static void show_object_properties() {
@@ -74,11 +97,10 @@ static void show_main_layout() {
 }
 
 /* TODO: add fullscreen toggle */
-static void show_menu_bar(bool *p_open) {
+static void show_menu_bar() {
     if (ImGui::BeginMenu("File")) {
         if (ImGui::MenuItem("Quit")) {
-            if (p_open)
-                *p_open = false;
+            state.from.open = false;
         }
 
         /* TODO: more options */
@@ -90,7 +112,7 @@ static void show_menu_bar(bool *p_open) {
 }
 
 /* TODO: maybe make sections like object_list and object_properties dockable? */
-static void show_main(bool *p_open) {
+static void show_main() {
     const ImGuiViewport *viewport = ImGui::GetMainViewport();
 
     /* TODO: change style to make window backgrounds opaque */
@@ -103,7 +125,7 @@ static void show_main(bool *p_open) {
     if (ImGui::Begin("Main###main", NULL, flags)) {
         /* TODO: add shortcuts to actions in menu bar */
         if (ImGui::BeginMenuBar()) {
-            show_menu_bar(p_open);
+            show_menu_bar();
             ImGui::EndMenuBar();
         }
 
@@ -113,16 +135,20 @@ static void show_main(bool *p_open) {
 }
 
 /* TODO: have some state struct and/or command queue instead of p_open */
-void draw_ui(bool *p_open) {
+void draw_ui() {
     rlImGuiBegin();
 
     // ImGui::ShowDemoWindow(NULL);
     // rlImGuiEnd();
     // return;
 
-    show_main(p_open);
+    show_main();
 
     rlImGuiEnd();
+}
+
+EditorState *get_state() {
+    return &state;
 }
 
 } // namespace ui

@@ -139,6 +139,7 @@ int u_object_count_loc;
 int u_resolution_loc;
 int u_bg_color_loc;
 unsigned int ssbo_objects;
+RenderTexture2D texture_viewport;
 
 ObjectData objects[MR_MAX_OBJECTS];
 int obj_cnt = 0;
@@ -251,8 +252,24 @@ void update_scene() {
         sin(test_get_time_since_start() * 2 + 0.14)) //
     );
     flush_objects();
+}
 
-    vec2 resolution = vec2((float)GetScreenWidth(), (float)GetScreenHeight());
+/* TODO: maybe add an option to only reload the texture if user finished resizing the window */
+void update_viewport_resolution() {
+    int w = ui::get_state()->from.viewport_width;
+    int h = ui::get_state()->from.viewport_height;
+
+    if (w <= 0 || h <= 0)
+        return;
+
+    if (w == texture_viewport.texture.width && h == texture_viewport.texture.height)
+        return;
+
+    UnloadRenderTexture(texture_viewport);
+    texture_viewport = LoadRenderTexture(w, h);
+
+    vec2 resolution = vec2(w, h);
+    /* TODO: maybe this should be set in one place together with ssbo */
     SetShaderValue(shader, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
 }
 
@@ -275,36 +292,46 @@ int main() {
     u_object_count_loc = GetShaderLocation(shader, "u_object_count");
     u_bg_color_loc = GetShaderLocation(shader, "u_bg_color");
 
+    /* editor viewport size is not yet known, so using initial screen size */
+    texture_viewport = LoadRenderTexture(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H);
+
     ssbo_objects = rlLoadShaderBuffer(sizeof(objects), objects, RL_DYNAMIC_DRAW);
 
     vec4 bg_color = vec4(0.125, 0.125, 0.175, 1);
     SetShaderValue(shader, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
 
+    ui::get_state()->to.viewport_texture = &texture_viewport;
+
     while (!WindowShouldClose()) {
         update_scene();
+        update_viewport_resolution();
+
+        BeginTextureMode(texture_viewport);
+
+        BeginShaderMode(shader);
+        ClearBackground(WHITE);
+        rlBindShaderBuffer(ssbo_objects, MR_SSBO_INDEX_OBJECTS);
+        DrawRectangle(0, 0, texture_viewport.texture.width, texture_viewport.texture.height, WHITE);
+        EndShaderMode();
+
+        EndTextureMode();
 
         BeginDrawing();
 
         ClearBackground(WHITE);
-
-        // BeginShaderMode(shader);
-        // rlBindShaderBuffer(ssbo_objects, MR_SSBO_INDEX_OBJECTS);
-        // DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), WHITE);
-        // EndShaderMode();
-
-        bool open = true;
-        ui::draw_ui(&open);
+        ui::draw_ui();
 
         EndDrawing();
 
         diag::update_fps(GetFPS(), GetFrameTime());
 
-        if (!open)
+        if (!ui::get_state()->from.open)
             break;
     }
 
     ui::deinit();
 
+    UnloadRenderTexture(texture_viewport);
     rlUnloadShaderBuffer(ssbo_objects);
     UnloadShader(shader);
     CloseWindow();
