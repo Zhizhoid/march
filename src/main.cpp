@@ -328,12 +328,11 @@ int main() {
 
     while (!WindowShouldClose()) {
         BeginDrawing();
-
         ClearBackground(WHITE);
         ui::draw_ui();
-
         EndDrawing();
 
+        logs::set_level_threshold(ui::get_state()->from.log_level_threshold);
         diag::update_fps(GetFPS(), GetFrameTime());
 
         if (!ui::get_state()->from.open)

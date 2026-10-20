@@ -14,7 +14,7 @@ namespace logs {
 /* default level threshold is INFO */
 Level level_threshold = Level::INFO;
 
-static constexpr const char *level_to_str(Level level) {
+static const char *level_to_str(Level level) {
     switch (level) {
     case Level::TRACE:
         return "TRACE";

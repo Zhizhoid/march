@@ -1,8 +1,10 @@
 #include <mrui.hpp>
 
+#include <array>
 #include <imgui.h>
 #include <mrlogs.hpp>
 #include <rlImGui.h>
+#include <utility>
 
 /* TODO: maybe add selectable color theme */
 /* TODO: use different font */
@@ -15,6 +17,7 @@ static void init_state() {
     state.to.get_viewport_texture_cb = NULL;
 
     state.from.open = true;
+    state.from.log_level_threshold = logs::Level::INFO;
 }
 
 /**
@@ -105,9 +108,33 @@ static void show_main_layout() {
     }
 }
 
+static void show_menu_log_level_threshold() {
+    // clang-format off
+    constexpr std::array levels = {
+        std::pair{logs::Level::TRACE,   "Trace"},
+        std::pair{logs::Level::DEBUG,   "Debug"},
+        std::pair{logs::Level::INFO,    "Info"},
+        std::pair{logs::Level::WARNING, "Warning"},
+        std::pair{logs::Level::ERROR,   "Error"},
+    };
+    // clang-format on
+
+    for (const auto &[level, name] : levels) {
+        if (ImGui::MenuItem(name, NULL, level == state.from.log_level_threshold)) {
+            state.from.log_level_threshold = level;
+        }
+    }
+}
+
 /* TODO: add fullscreen toggle */
 static void show_menu_bar() {
     if (ImGui::BeginMenu("File")) {
+        /* FIXME: should this be in "File" or somewhere else? (probably "Options" or "Settings")*/
+        if (ImGui::BeginMenu("Log level threshold")) {
+            show_menu_log_level_threshold();
+            ImGui::EndMenu();
+        }
+
         if (ImGui::MenuItem("Quit")) {
             state.from.open = false;
         }
@@ -149,7 +176,6 @@ static void show_main() {
     ImGui::End();
 }
 
-/* TODO: have some state struct and/or command queue instead of p_open */
 void draw_ui() {
     rlImGuiBegin();
 

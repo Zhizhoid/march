@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mrlogs.hpp"
 #include "raylib.h"
 
 namespace ui {
@@ -9,8 +10,10 @@ struct EditorState {
         RenderTexture2D *(*get_viewport_texture_cb)(int viewport_width, int viewport_height);
     } to;
 
+    /* TODO: prabably have command queue instead of this "from" */
     struct {
         bool open; /* false - program should quit, otherwise true */
+        logs::Level log_level_threshold; /* TODO: save and read from config */
     } from;
 };
 
