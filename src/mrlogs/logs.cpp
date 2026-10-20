@@ -1,9 +1,9 @@
 #include <mrlogs.hpp>
 
-#include <string>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 using namespace std::string_literals;
 
@@ -13,13 +13,15 @@ namespace logs {
 
 static constexpr const char *level_to_str(Level level) {
     switch (level) {
-    case Level::Debug:
+    case Level::TRACE:
+        return "TRACE";
+    case Level::DEBUG:
         return "DEBUG";
-    case Level::Info:
+    case Level::INFO:
         return "INFO";
-    case Level::Warning:
+    case Level::WARNING:
         return "WARNING";
-    case Level::Error:
+    case Level::ERROR:
         return "ERROR";
     default:
         return "UNKNOWN_LEVEL";

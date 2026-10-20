@@ -27,7 +27,7 @@ void update_fps(int fps, float frame_time) {
 
     if (cur_time >= next_report_time) {
         next_report_time += FPS_REPORT_INTERVAL;
-        logs::log(logs::Level::Debug, "FPS: %d (target: %d), Frame time: %f", fps, target_fps, frame_time);
+        MR_LOG_DEBUG("FPS: %d (target: %d), Frame time: %f", fps, target_fps, frame_time);
     }
 }
 

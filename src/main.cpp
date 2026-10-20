@@ -43,20 +43,20 @@ static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits")
 
 /* TODO: maybe info raylib logs should be logged as debug */
 void raylib_trace_log_func(int msgType, const char *text, va_list args) {
-    logs::Level level = logs::Level::Error;
+    logs::Level level = logs::Level::ERROR;
 
     switch (msgType) {
     case LOG_INFO:
-        level = logs::Level::Info;
+        level = logs::Level::INFO;
         break;
     case LOG_ERROR:
-        level = logs::Level::Error;
+        level = logs::Level::ERROR;
         break;
     case LOG_WARNING:
-        level = logs::Level::Warning;
+        level = logs::Level::WARNING;
         break;
     case LOG_DEBUG:
-        level = logs::Level::Debug;
+        level = logs::Level::DEBUG;
         break;
     }
 
@@ -276,7 +276,7 @@ void update_viewport_resolution() {
 }
 
 int main() {
-    logs::log(logs::Level::Info, "Starting March! v%s", MARCH_VERSION);
+    MR_LOG_INFO("Starting March! v%s", MARCH_VERSION);
 
     SetTraceLogCallback(raylib_trace_log_func);
 
@@ -338,7 +338,7 @@ int main() {
     UnloadShader(shader);
     CloseWindow();
 
-    logs::log(logs::Level::Info, "March! v%s stopped successfully", MARCH_VERSION);
+    MR_LOG_INFO("March! v%s stopped successfully", MARCH_VERSION);
 
     return 0;
 }
