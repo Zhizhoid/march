@@ -11,6 +11,9 @@ using namespace std::string_literals;
 // TODO: maybe change where the logs are written to
 namespace logs {
 
+/* default level threshold is INFO */
+Level level_threshold = Level::INFO;
+
 static constexpr const char *level_to_str(Level level) {
     switch (level) {
     case Level::TRACE:
@@ -63,7 +66,14 @@ static void pad_new_lines(std::string &s, const size_t offset) {
     }
 }
 
+static bool check_level(Level level, Level threshold) {
+    return level >= threshold;
+}
+
 void vlog(Level level, const char *format_str, va_list args) {
+    if (!check_level(level, level_threshold))
+        return;
+
     va_list args2;
     va_copy(args2, args);
 
@@ -94,6 +104,10 @@ void log(Level level, const char *format_str, ...) {
     vlog(level, format_str, args);
 
     va_end(args);
+}
+
+void set_level_threshold(Level level) {
+    level_threshold = level;
 }
 
 } // namespace logs

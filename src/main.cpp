@@ -41,26 +41,35 @@ constexpr int MR_MAX_OBJECTS = 256;
 
 static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
 
-/* TODO: maybe info raylib logs should be logged as debug */
+/* TODO: maybe raylib message log level should be configurable (from the ui probably)*/
 void raylib_trace_log_func(int msgType, const char *text, va_list args) {
-    logs::Level level = logs::Level::ERROR;
+    const logs::Level level = logs::Level::DEBUG;
+    const char *tag = "UNKNOWN_MESSAGE_TYPE";
 
     switch (msgType) {
-    case LOG_INFO:
-        level = logs::Level::INFO;
-        break;
-    case LOG_ERROR:
-        level = logs::Level::ERROR;
-        break;
-    case LOG_WARNING:
-        level = logs::Level::WARNING;
+    case LOG_TRACE:
+        tag = "TRACE";
         break;
     case LOG_DEBUG:
-        level = logs::Level::DEBUG;
+        tag = "DEBUG";
+        break;
+    case LOG_INFO:
+        tag = "INFO";
+        break;
+    case LOG_WARNING:
+        tag = "WARNING";
+        break;
+    case LOG_ERROR:
+        tag = "ERROR";
+        break;
+    case LOG_FATAL:
+        tag = "FATAL";
         break;
     }
 
-    logs::vlog(level, (std::string("[raylib] ") + text).c_str(), args);
+    std::string format_str = std::string("[raylib] [") + tag + "]" + text;
+
+    logs::vlog(level, format_str.c_str(), args);
 }
 
 /**
@@ -140,7 +149,7 @@ int u_object_count_loc;
 int u_resolution_loc;
 int u_bg_color_loc;
 unsigned int ssbo_objects;
-RenderTexture2D texture_viewport;
+RenderTexture2D texture_viewport = {}; /* let texture_viewport.id be 0 initially */
 
 ObjectData objects[MR_MAX_OBJECTS];
 int obj_cnt = 0;
@@ -261,10 +270,12 @@ void update_viewport_resolution(int w, int h) {
     if (w <= 0 || h <= 0)
         return;
 
-    if (w == texture_viewport.texture.width && h == texture_viewport.texture.height)
+    if (texture_viewport.id != 0 && w == texture_viewport.texture.width && h == texture_viewport.texture.height)
         return;
 
-    UnloadRenderTexture(texture_viewport);
+    if (texture_viewport.id != 0)
+        UnloadRenderTexture(texture_viewport);
+
     texture_viewport = LoadRenderTexture(w, h);
 
     vec2 resolution = vec2(w, h);
@@ -308,9 +319,6 @@ int main() {
     u_object_count_loc = GetShaderLocation(shader, "u_object_count");
     u_bg_color_loc = GetShaderLocation(shader, "u_bg_color");
 
-    /* editor viewport size is not yet known, so using initial screen size */
-    texture_viewport = LoadRenderTexture(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H);
-
     ssbo_objects = rlLoadShaderBuffer(sizeof(objects), objects, RL_DYNAMIC_DRAW);
 
     vec4 bg_color = vec4(0.125, 0.125, 0.175, 1);
@@ -334,7 +342,9 @@ int main() {
 
     ui::deinit();
 
-    UnloadRenderTexture(texture_viewport);
+    if (texture_viewport.id != 0)
+        UnloadRenderTexture(texture_viewport);
+
     rlUnloadShaderBuffer(ssbo_objects);
     UnloadShader(shader);
     CloseWindow();

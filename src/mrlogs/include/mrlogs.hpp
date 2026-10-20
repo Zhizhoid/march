@@ -14,6 +14,7 @@ enum class Level {
 
 void vlog(Level level, const char *format_str, va_list argv);
 void log(Level level, const char *formatStr, ...) [[gnu::format(printf, 2, 3)]];
+void set_level_threshold(Level level);
 
 } // namespace logs
 
