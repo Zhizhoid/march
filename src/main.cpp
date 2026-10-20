@@ -257,10 +257,7 @@ void update_scene() {
 
 /* TODO: maybe add an option to render in half resolution when something is moving or windows is being resized */
 /* TODO: maybe add an option to only reload the texture if user finished resizing the window */
-void update_viewport_resolution() {
-    int w = ui::get_state()->from.viewport_width;
-    int h = ui::get_state()->from.viewport_height;
-
+void update_viewport_resolution(int w, int h) {
     if (w <= 0 || h <= 0)
         return;
 
@@ -273,6 +270,23 @@ void update_viewport_resolution() {
     vec2 resolution = vec2(w, h);
     /* TODO: maybe this should be set in one place together with ssbo */
     SetShaderValue(shader, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
+}
+
+RenderTexture2D *get_viewport_texture_cb(int viewport_width, int viewport_height) {
+    update_scene();
+    update_viewport_resolution(viewport_width, viewport_height);
+
+    BeginTextureMode(texture_viewport);
+
+    BeginShaderMode(shader);
+    ClearBackground(WHITE);
+    rlBindShaderBuffer(ssbo_objects, MR_SSBO_INDEX_OBJECTS);
+    DrawRectangle(0, 0, texture_viewport.texture.width, texture_viewport.texture.height, WHITE);
+    EndShaderMode();
+
+    EndTextureMode();
+
+    return &texture_viewport;
 }
 
 int main() {
@@ -302,22 +316,9 @@ int main() {
     vec4 bg_color = vec4(0.125, 0.125, 0.175, 1);
     SetShaderValue(shader, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
 
-    ui::get_state()->to.viewport_texture = &texture_viewport;
+    ui::get_state()->to.get_viewport_texture_cb = get_viewport_texture_cb;
 
     while (!WindowShouldClose()) {
-        update_scene();
-        update_viewport_resolution();
-
-        BeginTextureMode(texture_viewport);
-
-        BeginShaderMode(shader);
-        ClearBackground(WHITE);
-        rlBindShaderBuffer(ssbo_objects, MR_SSBO_INDEX_OBJECTS);
-        DrawRectangle(0, 0, texture_viewport.texture.width, texture_viewport.texture.height, WHITE);
-        EndShaderMode();
-
-        EndTextureMode();
-
         BeginDrawing();
 
         ClearBackground(WHITE);

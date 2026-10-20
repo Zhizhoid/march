@@ -6,12 +6,11 @@ namespace ui {
 
 struct EditorState {
     struct {
-        RenderTexture2D *viewport_texture;
+        RenderTexture2D *(*get_viewport_texture_cb)(int viewport_width, int viewport_height);
     } to;
 
     struct {
-        bool open;                           /* false - program should quit, otherwise true */
-        int viewport_width, viewport_height; /* -1 until set */
+        bool open; /* false - program should quit, otherwise true */
     } from;
 };
 

@@ -1,6 +1,7 @@
 #include <mrui.hpp>
 
 #include <imgui.h>
+#include <mrlogs.hpp>
 #include <rlImGui.h>
 
 /* TODO: maybe add selectable color theme */
@@ -11,11 +12,9 @@ namespace ui {
 EditorState state;
 
 static void init_state() {
-    state.to.viewport_texture = NULL;
+    state.to.get_viewport_texture_cb = NULL;
 
     state.from.open = true;
-    state.from.viewport_width = -1;
-    state.from.viewport_height = -1;
 }
 
 /**
@@ -43,19 +42,25 @@ static void show_object_list() {
 }
 
 static void show_viewport() {
-    if (state.to.viewport_texture != NULL) {
+    /* TODO: maybe should be multiplied by some dpi factor */
+    ImVec2 viewport_resolution = ImGui::GetWindowSize();
+    int viewport_width = (int)viewport_resolution.x;
+    int viewport_height = (int)viewport_resolution.y;
+
+    RenderTexture2D *viewport_texture = NULL;
+
+    if (state.to.get_viewport_texture_cb != NULL) {
+        viewport_texture = state.to.get_viewport_texture_cb(viewport_width, viewport_height);
+    } else {
+        MR_LOG_ERROR("get_viewport_texture_cb is not set!");
+    }
+
+    if (viewport_texture != NULL) {
         /* TODO: maybe fit differently, so that there is no empth space */
-        rlImGuiImageRenderTextureFit(state.to.viewport_texture, true);
+        rlImGuiImageRenderTextureFit(viewport_texture, true);
     } else {
         ImGui::Text("Viewport texture is not available");
     }
-
-    /* TODO: maybe should be multiplied by some dpi factor */
-    ImVec2 viewport_resolution = ImGui::GetWindowSize();
-
-    /* update state for next frame */
-    state.from.viewport_width = (int)viewport_resolution.x;
-    state.from.viewport_height = (int)viewport_resolution.y;
 }
 
 static void show_object_properties() {
