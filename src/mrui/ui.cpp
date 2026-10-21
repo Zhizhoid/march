@@ -9,7 +9,7 @@
 /* TODO: maybe add selectable color theme */
 /* TODO: use different font */
 /* TODO: customize styles */
-namespace ui {
+namespace mr::ui {
 
 EditorState state;
 
@@ -198,4 +198,4 @@ EditorState *get_state() {
     return &state;
 }
 
-} // namespace ui
+} // namespace mr::ui

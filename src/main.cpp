@@ -15,6 +15,7 @@
 #include <glm/glm.hpp>
 
 using namespace glm;
+using namespace mr;
 
 constexpr int MR_INITIAL_SCREEN_W = 800;
 constexpr int MR_INITIAL_SCREEN_H = 450;
@@ -41,7 +42,7 @@ constexpr int MR_MAX_OBJECTS = 256;
 
 static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
 
-void raylib_trace_log_func(int msgType, const char *text, va_list args) {
+static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
     constexpr logs::Level level = logs::Level::TRACE;
     const char *tag = "UNKNOWN_MESSAGE_TYPE";
 
@@ -77,7 +78,7 @@ void raylib_trace_log_func(int msgType, const char *text, va_list args) {
  * @param resource_path
  * @return std::string
  */
-std::string resolve_resource_path(std::string_view resource_path) {
+static std::string resolve_resource_path(std::string_view resource_path) {
     static thread_local std::filesystem::path exec_path = GetApplicationDirectory();
 
     auto abs_path_u8 = (exec_path / resource_path).u8string();
@@ -97,7 +98,7 @@ struct alignas(16) ObjectData {
 };
 
 // clang-format off
-ObjectData get_obj_data_sphere(uint32_t op, float op_factor, vec3 pos, float r) {
+static ObjectData get_obj_data_sphere(uint32_t op, float op_factor, vec3 pos, float r) {
     return ObjectData{
         MR_OBJECT_TYPE_SPHERE,
         op,
@@ -109,7 +110,7 @@ ObjectData get_obj_data_sphere(uint32_t op, float op_factor, vec3 pos, float r) 
 }
 
 /* rounded box with raduis r with dimensions (without rounded corners) equal to 2*b */
-ObjectData get_obj_data_rounded_box(uint32_t op, float op_factor, vec3 pos, vec3 b, float r) {
+static ObjectData get_obj_data_rounded_box(uint32_t op, float op_factor, vec3 pos, vec3 b, float r) {
     return ObjectData{
         MR_OBJECT_TYPE_ROUNDED_BOX,
         op,
@@ -120,7 +121,7 @@ ObjectData get_obj_data_rounded_box(uint32_t op, float op_factor, vec3 pos, vec3
     };
 }
 
-ObjectData get_obj_data_scene_beg(uint32_t op, float op_factor, vec3 pos) {
+static ObjectData get_obj_data_scene_beg(uint32_t op, float op_factor, vec3 pos) {
     return ObjectData{
         MR_OBJECT_TYPE_SCENE_BEG,
         op,
@@ -131,7 +132,7 @@ ObjectData get_obj_data_scene_beg(uint32_t op, float op_factor, vec3 pos) {
     };
 }
 
-ObjectData get_obj_data_scene_end(uint32_t op, float op_factor, vec3 pos) {
+static ObjectData get_obj_data_scene_end(uint32_t op, float op_factor, vec3 pos) {
     return ObjectData{
         MR_OBJECT_TYPE_SCENE_END,
         op,
@@ -155,7 +156,7 @@ int obj_cnt = 0;
 
 /* TODO: add checking that scene depth has not been exceeded, probably on a higher level */
 /* TODO: when used in a non-test context - handle the error */
-Status add_object(ObjectData data) {
+static Status add_object(ObjectData data) {
     if (obj_cnt >= MR_MAX_OBJECTS - 1) {
         return Status::ERROR;
     }
@@ -166,17 +167,17 @@ Status add_object(ObjectData data) {
     return Status::OK;
 }
 
-void clear_objects() {
+static void clear_objects() {
     obj_cnt = 0;
 }
 
-void flush_objects() {
+static void flush_objects() {
     /* may be optimized to update only the affected parts of the buffer, needs testing */
     rlUpdateShaderBuffer(ssbo_objects, objects, sizeof(ObjectData) * obj_cnt, 0);
     SetShaderValue(shader, u_object_count_loc, &obj_cnt, SHADER_UNIFORM_INT);
 }
 
-void test_add_objects(vec3 x) {
+static void test_add_objects(vec3 x) {
     std::mt19937 gen;
     auto test_rand_float = [&gen](float min, float max) {
         std::uniform_real_distribution<float> dis(min, max);
@@ -244,7 +245,7 @@ void test_add_objects(vec3 x) {
     add_object(get_obj_data_scene_end(MR_OBJECT_OP_INTERSECT, 0.0, x));
 }
 
-float test_get_time_since_start() {
+static float test_get_time_since_start() {
     static auto beg = std::chrono::high_resolution_clock::now();
     auto now = std::chrono::high_resolution_clock::now();
 
@@ -253,7 +254,7 @@ float test_get_time_since_start() {
     return a.count();
 }
 
-void update_scene() {
+static void update_scene() {
     clear_objects();
     test_add_objects(vec3(                           //
         sin(test_get_time_since_start() * 2),        //
@@ -265,7 +266,7 @@ void update_scene() {
 
 /* TODO: maybe add an option to render in half resolution when something is moving or windows is being resized */
 /* TODO: maybe add an option to only reload the texture if user finished resizing the window */
-void update_viewport_resolution(int w, int h) {
+static void update_viewport_resolution(int w, int h) {
     if (w <= 0 || h <= 0)
         return;
 
@@ -282,7 +283,7 @@ void update_viewport_resolution(int w, int h) {
     SetShaderValue(shader, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
 }
 
-RenderTexture2D *get_viewport_texture_cb(int viewport_width, int viewport_height) {
+static RenderTexture2D *get_viewport_texture_cb(int viewport_width, int viewport_height) {
     update_scene();
     update_viewport_resolution(viewport_width, viewport_height);
 

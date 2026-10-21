@@ -9,7 +9,7 @@ using namespace std::string_literals;
 
 // TODO: maybe add timestamp to logs
 // TODO: maybe change where the logs are written to
-namespace logs {
+namespace mr::logs {
 
 /* default level threshold is INFO */
 Level level_threshold = Level::INFO;
@@ -110,4 +110,4 @@ void set_level_threshold(Level level) {
     level_threshold = level;
 }
 
-} // namespace logs
+} // namespace mr::logs

@@ -3,7 +3,7 @@
 #include "mrlogs.hpp"
 #include "raylib.h"
 
-namespace ui {
+namespace mr::ui {
 
 struct EditorState {
     struct {
@@ -12,7 +12,7 @@ struct EditorState {
 
     /* TODO: prabably have command queue instead of this "from" */
     struct {
-        bool open; /* false - program should quit, otherwise true */
+        bool open;                       /* false - program should quit, otherwise true */
         logs::Level log_level_threshold; /* TODO: save and read from config */
     } from;
 };
@@ -22,4 +22,4 @@ void deinit();
 void draw_ui();
 EditorState *get_state();
 
-} // namespace ui
+} // namespace mr::ui

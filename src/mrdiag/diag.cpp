@@ -5,7 +5,7 @@
 
 using namespace std::chrono_literals;
 
-namespace diag {
+namespace mr::diag {
 
 static int target_fps = 0;
 
@@ -31,4 +31,4 @@ void update_fps(int fps, float frame_time) {
     }
 }
 
-} // namespace diag
+} // namespace mr::diag
