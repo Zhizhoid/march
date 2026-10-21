@@ -145,6 +145,7 @@ static void show_menu_bar() {
     }
 
     /* TODO: "Edit" and "View" menus */
+    /* TODO: FPS counter and other performance info */
 }
 
 /* TODO: maybe make sections like object_list and object_properties dockable? */

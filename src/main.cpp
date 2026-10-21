@@ -41,9 +41,8 @@ constexpr int MR_MAX_OBJECTS = 256;
 
 static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
 
-/* TODO: maybe raylib message log level should be configurable (from the ui probably)*/
 void raylib_trace_log_func(int msgType, const char *text, va_list args) {
-    const logs::Level level = logs::Level::DEBUG;
+    constexpr logs::Level level = logs::Level::TRACE;
     const char *tag = "UNKNOWN_MESSAGE_TYPE";
 
     switch (msgType) {
