@@ -43,27 +43,33 @@ constexpr int MR_MAX_OBJECTS = 256;
 static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
 
 static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
-    constexpr logs::Level level = logs::Level::TRACE;
+    logs::Level level;
     const char *tag = "UNKNOWN_MESSAGE_TYPE";
 
     switch (msgType) {
     case LOG_TRACE:
         tag = "TRACE";
+        level = logs::Level::TRACE;
         break;
     case LOG_DEBUG:
         tag = "DEBUG";
+        level = logs::Level::TRACE;
         break;
     case LOG_INFO:
         tag = "INFO";
+        level = logs::Level::TRACE;
         break;
     case LOG_WARNING:
         tag = "WARNING";
+        level = logs::Level::WARNING;
         break;
     case LOG_ERROR:
         tag = "ERROR";
+        level = logs::Level::ERROR;
         break;
     case LOG_FATAL:
         tag = "FATAL";
+        level = logs::Level::ERROR;
         break;
     }
 
