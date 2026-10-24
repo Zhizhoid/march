@@ -102,32 +102,23 @@ NodeId create_node(NodeType node_type, std::string_view node_key) {
     return node_id;
 }
 
-/* does NOT remove the node from the parent before deleting */
-static void delete_subtree(NodeId node_id) {
+void delete_node(NodeId node_id) {
+    assert(node_id != root_node_id);
+
     Node &node = get_node(node_id);
 
-    if (node.type == NodeType::SCENE) {
-        NodeId child_id = node.data.scene.first_child_id;
+    if (node.parent_id != NODE_ID_NULL)
+        remove_child(node_id);
 
-        while (child_id != NODE_ID_NULL) {
-            NodeId next_child_id = get_node(child_id).next_child_id;
-            delete_subtree(child_id);
-            child_id = next_child_id;
+    if (node.type == NodeType::SCENE) {
+        while (node.data.scene.first_child_id != NODE_ID_NULL) {
+            delete_node(node.data.scene.first_child_id);
         }
     }
 
     node = {};
 
     pool.free_slot(node_id);
-}
-
-void delete_node(NodeId node_id) {
-    assert(node_id != root_node_id);
-
-    if (get_node(node_id).parent_id != NODE_ID_NULL)
-        remove_child(node_id);
-
-    delete_subtree(node_id);
 }
 
 /* if prev_child_id == NODE_ID_NULL, adds child as first child */
