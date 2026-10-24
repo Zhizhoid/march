@@ -1,7 +1,7 @@
 #pragma once
 
-#include "mrlogs.hpp"
-#include "raylib.h"
+#include <mrlogs.hpp>
+#include <raylib.h>
 
 namespace mr::ui {
 
