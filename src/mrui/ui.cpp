@@ -16,6 +16,7 @@ EditorState state;
 
 static void init_state() {
     state.to.get_viewport_texture_cb = NULL;
+    state.to.create_node_cb = NULL;
 
     state.from.open = true;
     state.from.log_level_threshold = logs::Level::INFO;
@@ -92,9 +93,32 @@ struct ObjectTree {
 static void show_objects_tab() {
     static ObjectTree object_tree;
 
-    /* TODO: show add_object/add_scene buttons */
-    if (ImGui::BeginChild("actions", ImVec2(0, 25))) {
-        ImGui::Text("TODO: action buttons");
+    /* TODO: add add_scene button */
+    if (ImGui::BeginChild("object_actions", ImVec2(0, 25))) {
+        if (ImGui::Button("Add object")) {
+            obj::NodeId selected_node_id = object_tree.selected_node_id;
+
+            obj::NodeType node_type = obj::NodeType::OBJECT;
+            std::string_view node_name = "Object"; /* FIXME: placeholder, changed based on type and maybe increment */
+            obj::NodeId parent_id;
+
+            if (selected_node_id == obj::NODE_ID_NULL) {
+                parent_id = obj::get_root_node_id();
+            } else if (obj::get_node(selected_node_id).type == obj::NodeType::SCENE) {
+                parent_id = object_tree.selected_node_id;
+            } else {
+                parent_id = obj::get_node(selected_node_id).parent_id;
+            }
+
+            /* FIXME: insert as last child instead of first  */
+            obj::NodeId prev_child_id = obj::NODE_ID_NULL;
+
+            if (state.to.create_node_cb != NULL) {
+                state.to.create_node_cb(node_type, node_name, parent_id, prev_child_id);
+            } else {
+                MR_LOG_ERROR("create_node_cb is not set!");
+            }
+        }
     }
     ImGui::EndChild();
 

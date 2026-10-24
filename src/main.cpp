@@ -1,6 +1,7 @@
 #include "mrobj.hpp"
 #include <cstdint>
 #include <filesystem>
+#include <random>
 #include <string_view>
 
 #include <mrcommon.hpp>
@@ -84,29 +85,10 @@ prot::ObjectData objects[MR_MAX_OBJECTS];
 size_t obj_cnt;
 
 static void flush_objects() {
-    /* may be optimized to update only the affected parts of the buffer, needs testing */
-    rlUpdateShaderBuffer(ssbo_objects, objects, sizeof(prot::ObjectData) * obj_cnt, 0);
-    SetShaderValue(shader, u_object_count_loc, &obj_cnt, SHADER_UNIFORM_INT);
-}
-
-static void test_update_scene() {
-    obj::clear_root_scene();
-
-    obj::NodeId node_id = obj::create_node(obj::NodeType::OBJECT, "a hello world object");
-    obj::Node &node = obj::get_node(node_id);
-    node.op = obj::NodeOperation::UNION;
-    node.data.object.attr0.x = 2;
-    node.pos = vec3(-2, 3, -15);
-
-    obj::add_child(obj::get_root_node_id(), node_id, obj::NODE_ID_NULL);
-}
-
-static void update_scene() {
-    test_update_scene();
-
     std::string error;
     if (prot::compile(objects, MR_MAX_OBJECTS, obj_cnt, error) == Status::OK) {
-        flush_objects();
+        rlUpdateShaderBuffer(ssbo_objects, objects, sizeof(prot::ObjectData) * obj_cnt, 0);
+        SetShaderValue(shader, u_object_count_loc, &obj_cnt, SHADER_UNIFORM_INT);
     } else {
         MR_LOG_ERROR("Failed to compile scene: %s", error.c_str());
     }
@@ -132,7 +114,7 @@ static void update_viewport_resolution(int w, int h) {
 }
 
 static RenderTexture2D *get_viewport_texture_cb(int viewport_width, int viewport_height) {
-    update_scene();
+    flush_objects();
     update_viewport_resolution(viewport_width, viewport_height);
 
     BeginTextureMode(texture_viewport);
@@ -146,6 +128,30 @@ static RenderTexture2D *get_viewport_texture_cb(int viewport_width, int viewport
     EndTextureMode();
 
     return &texture_viewport;
+}
+
+static float test_rand_float(float min, float max) {
+    static std::mt19937 gen;
+    std::uniform_real_distribution<float> dis(min, max);
+    return dis(gen);
+};
+
+static void create_node_cb(obj::NodeType node_type, std::string_view node_name, obj::NodeId parent_id,
+                           obj::NodeId prev_child_id) {
+    obj::NodeId node_id = obj::create_node(node_type, node_name);
+    obj::get_node(node_id).op = obj::NodeOperation::UNION; /* union by default */
+    obj::get_node(node_id).pos = vec3(                     //
+        test_rand_float(-5, 5),                            //
+        test_rand_float(-3, 3),                            //
+        test_rand_float(-20, -15)                          //
+    );                                                     /* FIXME: placeholder */
+
+    obj::get_node(node_id).data.object.attr0.x = test_rand_float(2, 3); /* FIXME: placeholder */
+
+    vec3 pos = mr::obj::get_node(node_id).pos;
+    MR_LOG_INFO("TEST: %f, %f, %f | %f", pos.x, pos.y, pos.z, obj::get_node(node_id).data.object.attr0.x);
+
+    obj::add_child(parent_id, node_id, prev_child_id);
 }
 
 int main() {
@@ -173,6 +179,7 @@ int main() {
     SetShaderValue(shader, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
 
     ui::get_state()->to.get_viewport_texture_cb = get_viewport_texture_cb;
+    ui::get_state()->to.create_node_cb = create_node_cb;
 
     while (!WindowShouldClose()) {
         BeginDrawing();
