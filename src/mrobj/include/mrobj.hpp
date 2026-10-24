@@ -78,4 +78,6 @@ void delete_node(NodeId node_id);
 void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id);
 void remove_child(NodeId child_id);
 
+void clear_root_scene();
+
 } // namespace mr::obj

@@ -26,6 +26,7 @@ add_subdirectory(src/mrdiag)
 add_subdirectory(src/mrimgui)
 add_subdirectory(src/mrui)
 add_subdirectory(src/mrobj)
+add_subdirectory(src/mrprot)
 
 # main executable
 add_executable(march src/main.cpp)
@@ -38,6 +39,7 @@ target_link_libraries(march PRIVATE
     mrdiag
     mrui
     mrobj
+    mrprot
 
     # external dependencies
     raylib

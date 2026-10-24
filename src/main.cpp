@@ -1,12 +1,12 @@
-#include <chrono>
+#include "mrobj.hpp"
 #include <cstdint>
 #include <filesystem>
-#include <random>
 #include <string_view>
 
 #include <mrcommon.hpp>
 #include <mrdiag.hpp>
 #include <mrlogs.hpp>
+#include <mrprot.hpp>
 #include <mrui.hpp>
 
 #include <raylib.h>
@@ -21,24 +21,6 @@ constexpr int MR_INITIAL_SCREEN_W = 800;
 constexpr int MR_INITIAL_SCREEN_H = 450;
 constexpr int MR_TARGET_FPS = 180;
 constexpr int MR_MAX_OBJECTS = 256;
-
-/* SYNC WITH GLSL! */
-#define MR_SSBO_INDEX_OBJECTS 0
-
-/* SYNC WITH GLSL! */
-#define MR_OBJECT_TYPE_SCENE_BEG 0
-#define MR_OBJECT_TYPE_SCENE_END 1
-#define MR_OBJECT_TYPE_SPHERE 2
-#define MR_OBJECT_TYPE_ROUNDED_BOX 3
-
-/* SYNC WITH GLSL! */
-#define MR_OBJECT_OP_NONE 0
-#define MR_OBJECT_OP_UNION 1
-#define MR_OBJECT_OP_INTERSECT 2
-#define MR_OBJECT_OP_SUBTRACT 3
-
-/* SYNC WITH GLSL! */
-#define MR_MAX_SCENE_DEPTH 64
 
 static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
 
@@ -91,65 +73,6 @@ static std::string resolve_resource_path(std::string_view resource_path) {
     return std::string(reinterpret_cast<const char *>(abs_path_u8.data()));
 }
 
-/* TODO: add smoothness parameter to object operation */
-
-/* SYNC WITH GLSL! */
-struct alignas(16) ObjectData {
-    uint32_t type;
-    uint32_t op;     /* operation */
-    float op_factor; /* operation smoothing factor */
-    char _pad0[4];   /* 4 byte padding */
-    vec4 pos;        /* xyz - scene-local position, w - unused */
-    vec4 attr0;      /* arbitrary data */
-};
-
-// clang-format off
-static ObjectData get_obj_data_sphere(uint32_t op, float op_factor, vec3 pos, float r) {
-    return ObjectData{
-        MR_OBJECT_TYPE_SPHERE,
-        op,
-        op_factor,
-        {},
-        vec4(pos, 0),
-        vec4(r),
-    };
-}
-
-/* rounded box with raduis r with dimensions (without rounded corners) equal to 2*b */
-static ObjectData get_obj_data_rounded_box(uint32_t op, float op_factor, vec3 pos, vec3 b, float r) {
-    return ObjectData{
-        MR_OBJECT_TYPE_ROUNDED_BOX,
-        op,
-        op_factor,
-        {},
-        vec4(pos, 0),
-        vec4(b, r),
-    };
-}
-
-static ObjectData get_obj_data_scene_beg(uint32_t op, float op_factor, vec3 pos) {
-    return ObjectData{
-        MR_OBJECT_TYPE_SCENE_BEG,
-        op,
-        op_factor,
-        {},
-        vec4(pos, 0),
-        {},
-    };
-}
-
-static ObjectData get_obj_data_scene_end(uint32_t op, float op_factor, vec3 pos) {
-    return ObjectData{
-        MR_OBJECT_TYPE_SCENE_END,
-        op,
-        op_factor,
-        {},
-        vec4(pos, 0),
-        {},
-    };
-}
-// clang-format on
-
 Shader shader;
 int u_object_count_loc;
 int u_resolution_loc;
@@ -157,117 +80,36 @@ int u_bg_color_loc;
 unsigned int ssbo_objects;
 RenderTexture2D texture_viewport = {}; /* let texture_viewport.id be 0 initially */
 
-ObjectData objects[MR_MAX_OBJECTS];
-int obj_cnt = 0;
-
-/* TODO: add checking that scene depth has not been exceeded, probably on a higher level */
-/* TODO: when used in a non-test context - handle the error */
-static Status add_object(ObjectData data) {
-    if (obj_cnt >= MR_MAX_OBJECTS - 1) {
-        return Status::ERROR;
-    }
-
-    objects[obj_cnt] = data;
-    obj_cnt++;
-
-    return Status::OK;
-}
-
-static void clear_objects() {
-    obj_cnt = 0;
-}
+prot::ObjectData objects[MR_MAX_OBJECTS];
+size_t obj_cnt;
 
 static void flush_objects() {
     /* may be optimized to update only the affected parts of the buffer, needs testing */
-    rlUpdateShaderBuffer(ssbo_objects, objects, sizeof(ObjectData) * obj_cnt, 0);
+    rlUpdateShaderBuffer(ssbo_objects, objects, sizeof(prot::ObjectData) * obj_cnt, 0);
     SetShaderValue(shader, u_object_count_loc, &obj_cnt, SHADER_UNIFORM_INT);
 }
 
-static void test_add_objects(vec3 x) {
-    std::mt19937 gen;
-    auto test_rand_float = [&gen](float min, float max) {
-        std::uniform_real_distribution<float> dis(min, max);
-        return dis(gen);
-    };
+static void test_update_scene() {
+    obj::clear_root_scene();
 
-    for (int i = 0; i < 100; i++) {
-        ObjectData data = get_obj_data_sphere( //
-            MR_OBJECT_OP_UNION,                //
-            0.05,                              //
-            vec3(                              //
-                test_rand_float(-5, 5),        //
-                test_rand_float(-3, 3),        //
-                test_rand_float(-20, -15)      //
-                ),
-            test_rand_float(0.5, 1));
+    obj::NodeId node_id = obj::create_node(obj::NodeType::OBJECT, "a hello world object");
+    obj::Node &node = obj::get_node(node_id);
+    node.op = obj::NodeOperation::UNION;
+    node.data.object.attr0.x = 5;
+    node.pos = vec3(-2, 3, -10);
 
-        add_object(data);
-    }
-
-    add_object(get_obj_data_scene_beg(MR_OBJECT_OP_INTERSECT, 0.0, x));
-
-    for (int i = 0; i < 50; i++) {
-        ObjectData data = get_obj_data_rounded_box( //
-            MR_OBJECT_OP_UNION,                     //
-            0.0,                                    //
-            vec3(                                   //
-                test_rand_float(-5, 5),             //
-                test_rand_float(-3, 3),             //
-                test_rand_float(-20, -15)           //
-                ),
-            vec3(                      //
-                test_rand_float(1, 2), //
-                test_rand_float(1, 2), //
-                test_rand_float(1, 2)  //
-                ),
-            test_rand_float(0, 1));
-
-        add_object(data);
-    }
-
-    add_object(get_obj_data_scene_beg(MR_OBJECT_OP_INTERSECT, 0.0, -0.9f * x));
-
-    for (int i = 0; i < 50; i++) {
-        ObjectData data = get_obj_data_rounded_box( //
-            MR_OBJECT_OP_UNION,                     //
-            0.0,                                    //
-            vec3(                                   //
-                test_rand_float(-5, 5),             //
-                test_rand_float(-3, 3),             //
-                test_rand_float(-20, -15)           //
-                ),
-            vec3(                      //
-                test_rand_float(2, 4), //
-                test_rand_float(2, 4), //
-                test_rand_float(2, 4)  //
-                ),
-            test_rand_float(0, 1));
-
-        add_object(data);
-    }
-
-    add_object(get_obj_data_scene_end(MR_OBJECT_OP_INTERSECT, 0.0, -0.9f * x));
-
-    add_object(get_obj_data_scene_end(MR_OBJECT_OP_INTERSECT, 0.0, x));
-}
-
-static float test_get_time_since_start() {
-    static auto beg = std::chrono::high_resolution_clock::now();
-    auto now = std::chrono::high_resolution_clock::now();
-
-    std::chrono::duration<double> a = (now - beg);
-
-    return a.count();
+    obj::add_child(obj::get_root_node_id(), node_id, obj::NODE_ID_NULL);
 }
 
 static void update_scene() {
-    clear_objects();
-    test_add_objects(vec3(                           //
-        sin(test_get_time_since_start() * 2),        //
-        sin(test_get_time_since_start() * 2 + 0.75), //
-        sin(test_get_time_since_start() * 2 + 0.14)) //
-    );
-    flush_objects();
+    test_update_scene();
+
+    std::string error;
+    if (prot::compile(objects, MR_MAX_OBJECTS, obj_cnt, error) == Status::OK) {
+        flush_objects();
+    } else {
+        MR_LOG_ERROR("Failed to compile scene: %s", error.c_str());
+    }
 }
 
 /* TODO: maybe add an option to render in half resolution when something is moving or windows is being resized */
@@ -315,8 +157,8 @@ int main() {
     InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "March!");
     SetTargetFPS(MR_TARGET_FPS);
 
+    obj::init();
     ui::init();
-
     diag::init(MR_TARGET_FPS);
 
     shader = LoadShader(NULL, resolve_resource_path("res/shaders/raymarch.glsl").data());
@@ -346,6 +188,7 @@ int main() {
     }
 
     ui::deinit();
+    obj::deinit();
 
     if (texture_viewport.id != 0)
         UnloadRenderTexture(texture_viewport);

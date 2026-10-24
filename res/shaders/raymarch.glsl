@@ -122,7 +122,7 @@ bool err_flag = false;
 
 /* may set error if MR_DEBUG_SHADERS is defined */
 float sdf_root(vec3 p) {
-    int scene_depth = 0;
+    int stack_frame = 0;
     dstack[0] = INF;
 
     vec4 scene_offset_sum = vec4(0.0);
@@ -133,34 +133,34 @@ float sdf_root(vec3 p) {
         switch (obj.type) {
         case MR_OBJECT_TYPE_SCENE_BEG:
 #ifdef MR_DEBUG_SHADERS
-            if (scene_depth == MR_MAX_SCENE_DEPTH - 1) {
+            if (stack_frame == MR_MAX_SCENE_DEPTH - 1) {
                 /* scene depth limit exceeded */
                 err_flag = true;
                 return INF;
             }
 #endif /* MR_DEBUG_SHADERS */
 
-            scene_depth++;
-            dstack[scene_depth] = INF;
+            stack_frame++;
+            dstack[stack_frame] = INF;
             scene_offset_sum += obj.pos;
             break;
         case MR_OBJECT_TYPE_SCENE_END:
 #ifdef MR_DEBUG_SHADERS
-            if (scene_depth == 0) {
+            if (stack_frame == 0) {
                 /* invalid object buffer */
                 err_flag = true;
                 return INF;
             }
 #endif /* MR_DEBUG_SHADERS */
 
-            scene_depth--;
+            stack_frame--;
             scene_offset_sum -= obj.pos;
 
-            dstack[scene_depth] = do_op(obj.op, dstack[scene_depth], dstack[scene_depth + 1], obj.op_factor);
+            dstack[stack_frame] = do_op(obj.op, dstack[stack_frame], dstack[stack_frame + 1], obj.op_factor);
             break;
         default:
             obj.pos += scene_offset_sum;
-            dstack[scene_depth] = do_op(obj.op, dstack[scene_depth], sdf_object(p, obj), obj.op_factor);
+            dstack[stack_frame] = do_op(obj.op, dstack[stack_frame], sdf_object(p, obj), obj.op_factor);
         }
     }
 

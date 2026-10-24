@@ -1,0 +1,117 @@
+#include <format>
+#include <mrlogs.hpp>
+#include <mrobj.hpp>
+#include <mrprot.hpp>
+
+namespace mr::prot {
+
+/* TODO: move other "using namespace"'s into namespace {...} */
+using namespace obj;
+using namespace glm;
+
+struct CompCtx {
+    ObjectData *dst;
+    size_t dst_size;
+    ObjectData *p;
+    size_t depth;
+    std::string &error;
+};
+
+static Status write_obj(const ObjectData &obj, CompCtx &ctx) {
+    if ((size_t)(ctx.p - ctx.dst) >= ctx.dst_size) {
+        ctx.error = std::format("Object buffer sizes ({} objects) exceeded", ctx.dst_size);
+        return Status::ERROR;
+    }
+
+    *(ctx.p++) = obj;
+
+    return Status::OK;
+}
+
+static uint32_t match_op(NodeOperation operation) {
+    switch (operation) {
+    case NodeOperation::UNION:
+        return MR_OBJECT_OP_UNION;
+    case NodeOperation::INTERSECT:
+        return MR_OBJECT_OP_INTERSECT;
+    case NodeOperation::SUBTRACT:
+        return MR_OBJECT_OP_SUBTRACT;
+
+    case NodeOperation::NONE:
+    default:
+        MR_LOG_ERROR("Unexpected NodeOperation type: %d", (int)operation);
+        return MR_OBJECT_OP_NONE;
+    }
+}
+
+static Status write_node(NodeId node_id, CompCtx &ctx) {
+    Node &node = get_node(node_id);
+
+    ObjectData obj = {};
+
+    obj.op = match_op(node.op);
+    obj.op_factor = node.op_factor;
+    obj.pos = vec4(node.pos, 0);
+
+    if (node.type == NodeType::OBJECT) {
+        obj.type = MR_OBJECT_TYPE_SPHERE; /* FIXME: placeholder */
+        obj.attr0 = node.data.object.attr0;
+        return write_obj(obj, ctx);
+    }
+
+    if (ctx.depth == MR_MAX_SCENE_DEPTH) {
+        ctx.error = std::format("Scene depth ({}) exceeded", MR_MAX_SCENE_DEPTH);
+        return Status::ERROR;
+    }
+
+    ctx.depth++;
+
+    obj.type = MR_OBJECT_TYPE_SCENE_BEG;
+    if (write_obj(obj, ctx) != Status::OK)
+        return Status::ERROR;
+
+    NodeId child_id = node.data.scene.first_child_id;
+
+    while (child_id != NODE_ID_NULL) {
+        if (write_node(child_id, ctx) != Status::OK)
+            return Status::ERROR;
+    }
+
+    obj.type = MR_OBJECT_TYPE_SCENE_END;
+    if (write_obj(obj, ctx) != Status::OK)
+        return Status::ERROR;
+
+    ctx.depth--;
+
+    return Status::OK;
+}
+
+/* requires mrobj to be initialized */
+Status compile(ObjectData *dst, size_t dst_size, size_t &obj_cnt, std::string &error) {
+    CompCtx ctx = {
+        .dst = dst,
+        .dst_size = dst_size,
+        .p = dst,
+        .depth = 1,
+        .error = error,
+    };
+
+    Node &root = get_node(get_root_node_id());
+
+    /* root node is always of type scene */
+    NodeId child_id = root.data.scene.first_child_id;
+
+    while (child_id != NODE_ID_NULL) {
+        if (write_node(child_id, ctx) != Status::OK) {
+            obj_cnt = 0;
+            return Status::ERROR;
+        }
+
+        child_id = get_node(child_id).next_child_id;
+    }
+
+    obj_cnt = ctx.p - ctx.dst;
+    return Status::OK;
+}
+
+} // namespace mr::prot

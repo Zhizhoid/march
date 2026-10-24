@@ -74,6 +74,7 @@ Node &get_node(NodeId node_id) {
     return pool.slots[node_id].node;
 }
 
+/* root node is always of type scene */
 NodeId get_root_node_id() {
     return root_node_id;
 }
@@ -101,6 +102,7 @@ NodeId create_node(NodeType node_type, std::string_view node_key) {
     return node_id;
 }
 
+/* does NOT remove the node from the parent before deleting */
 static void delete_subtree(NodeId node_id) {
     Node &node = get_node(node_id);
 
@@ -128,6 +130,7 @@ void delete_node(NodeId node_id) {
     delete_subtree(node_id);
 }
 
+/* if prev_child_id == NODE_ID_NULL, adds child as first child */
 void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id) {
     assert(child_id != root_node_id);
 
@@ -182,6 +185,16 @@ void remove_child(NodeId child_id) {
     child.parent_id = NODE_ID_NULL;
     child.prev_child_id = NODE_ID_NULL;
     child.next_child_id = NODE_ID_NULL;
+}
+
+void clear_root_scene() {
+    NodeId child_id = get_node(root_node_id).data.scene.first_child_id;
+
+    while (child_id != NODE_ID_NULL) {
+        NodeId next_child_id = get_node(child_id).next_child_id;
+        delete_node(child_id);
+        child_id = next_child_id;
+    }
 }
 
 } // namespace mr::obj
