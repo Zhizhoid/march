@@ -3,6 +3,7 @@
 #include <array>
 #include <imgui.h>
 #include <mrlogs.hpp>
+#include <mrobj.hpp>
 #include <rlImGui.h>
 #include <utility>
 
@@ -39,9 +40,68 @@ void deinit() {
     rlImGuiShutdown();
 }
 
-static void show_object_list() {
-    /* TODO */
-    ImGui::Text("TODO: object_list");
+struct ObjectTree {
+    obj::NodeId selected_node_id = obj::NODE_ID_NULL;
+
+    void show() {
+        show_scene_children(obj::get_root_node_id());
+    }
+
+  private:
+    void show_scene_children(obj::NodeId node_id) {
+        obj::Node &node = obj::get_node(node_id);
+        obj::NodeId child_id = node.data.scene.first_child_id;
+
+        while (child_id != obj::NODE_ID_NULL) {
+            show_node(child_id);
+            child_id = obj::get_node(child_id).next_child_id;
+        }
+    }
+
+    void show_node(obj::NodeId node_id) {
+        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow |
+                                   ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanFullWidth |
+                                   ImGuiTreeNodeFlags_DrawLinesToNodes;
+
+        obj::Node &node = obj::get_node(node_id);
+
+        if (node_id == selected_node_id) {
+            flags |= ImGuiTreeNodeFlags_Selected;
+        }
+
+        ImGui::SetNextItemStorageID((ImGuiID)node_id);
+
+        if (node.type == obj::NodeType::OBJECT) {
+            flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_Bullet;
+        }
+
+        bool is_open_scene = ImGui::TreeNodeEx((void *)(intptr_t)node_id, flags, "%s", node.name.c_str()) &&
+                             node.type == obj::NodeType::SCENE;
+
+        if (ImGui::IsItemFocused()) {
+            selected_node_id = node_id;
+        }
+
+        if (is_open_scene) {
+            show_scene_children(node_id);
+            ImGui::TreePop();
+        }
+    }
+};
+
+static void show_objects_tab() {
+    static ObjectTree object_tree;
+
+    /* TODO: show add_object/add_scene buttons */
+    if (ImGui::BeginChild("actions", ImVec2(0, 25))) {
+        ImGui::Text("TODO: action buttons");
+    }
+    ImGui::EndChild();
+
+    if (ImGui::BeginChild("object_tree", ImVec2(0, 0))) {
+        object_tree.show();
+    }
+    ImGui::EndChild();
 }
 
 static void show_viewport() {
@@ -66,9 +126,9 @@ static void show_viewport() {
     }
 }
 
-static void show_object_properties() {
+static void show_object_properties_tab() {
     /* TODO */
-    ImGui::Text("TODO: object_properties");
+    ImGui::Text("TODO: object_properties_tab");
 }
 
 /* TODO: maybe define minimum width for columns */
@@ -78,15 +138,15 @@ static void show_main_layout() {
         ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV;
 
     if (ImGui::BeginTable("main_layout", 3, table_flags)) {
-        ImGui::TableSetupColumn("column_object_list", ImGuiTableColumnFlags_WidthFixed, 250);
+        ImGui::TableSetupColumn("column_objects_tab", ImGuiTableColumnFlags_WidthFixed, 250);
         ImGui::TableSetupColumn("column_viewport", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("column_object_properties", ImGuiTableColumnFlags_WidthFixed, 250);
+        ImGui::TableSetupColumn("column_object_properties_tab", ImGuiTableColumnFlags_WidthFixed, 250);
 
         ImGui::TableNextRow();
 
         if (ImGui::TableSetColumnIndex(0)) {
-            if (ImGui::BeginChild("Objects###object_list", ImVec2(0, 0))) {
-                show_object_list();
+            if (ImGui::BeginChild("Objects###objects_tab", ImVec2(0, 0))) {
+                show_objects_tab();
             }
             ImGui::EndChild();
         }
@@ -99,8 +159,8 @@ static void show_main_layout() {
         }
 
         if (ImGui::TableSetColumnIndex(2)) {
-            if (ImGui::BeginChild("Object properties###object_properties", ImVec2(0, 0))) {
-                show_object_properties();
+            if (ImGui::BeginChild("Object properties###object_properties_tab", ImVec2(0, 0))) {
+                show_object_properties_tab();
             }
             ImGui::EndChild();
         }

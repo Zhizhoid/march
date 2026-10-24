@@ -11,6 +11,8 @@
  * BEFORE the object they are applied to
  */
 
+/* TODO: maybe add NodeRef class (a wrapper around NodeId) */
+
 namespace mr::obj {
 
 using NodeId = size_t;
@@ -46,7 +48,7 @@ struct NodeData {
 };
 
 struct Node {
-    std::string node_key;
+    std::string name;
     NodeType type;
     NodeOperation op;
     float op_factor; /* operation smoothing factor */
@@ -70,9 +72,9 @@ void init();
 void deinit();
 
 Node &get_node(NodeId node_id);
-NodeId get_root_node_id(); /* TODO: should root node have key? */
+NodeId get_root_node_id();
 
-NodeId create_node(NodeType node_type, std::string_view node_key);
+NodeId create_node(NodeType node_type, std::string_view node_name);
 void delete_node(NodeId node_id);
 
 void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id);

@@ -95,8 +95,8 @@ static void test_update_scene() {
     obj::NodeId node_id = obj::create_node(obj::NodeType::OBJECT, "a hello world object");
     obj::Node &node = obj::get_node(node_id);
     node.op = obj::NodeOperation::UNION;
-    node.data.object.attr0.x = 5;
-    node.pos = vec3(-2, 3, -10);
+    node.data.object.attr0.x = 2;
+    node.pos = vec3(-2, 3, -15);
 
     obj::add_child(obj::get_root_node_id(), node_id, obj::NODE_ID_NULL);
 }

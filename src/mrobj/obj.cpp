@@ -80,14 +80,14 @@ NodeId get_root_node_id() {
 }
 
 /* invalidates all references to existing nodes */
-NodeId create_node(NodeType node_type, std::string_view node_key) {
-    /* just in case node_key references a key of an existing node */
-    std::string key_copy(node_key);
+NodeId create_node(NodeType node_type, std::string_view node_name) {
+    /* just in case name references the name of an existing node */
+    std::string name_copy(node_name);
 
     NodeId node_id = pool.get_slot();
     Node &node = get_node(node_id);
 
-    node.node_key = std::move(key_copy);
+    node.name = std::move(name_copy);
     node.type = node_type;
     node.op = NodeOperation::NONE;
     node.op_factor = 0;
