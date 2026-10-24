@@ -1,0 +1,81 @@
+#pragma once
+
+#include <glm/glm.hpp>
+#include <limits>
+#include <string>
+#include <string_view>
+
+/*
+ * TODO: add modifiers: array, mirror, etc. probably linked to an object in some order, should be
+ * sent to the shader
+ * BEFORE the object they are applied to
+ */
+
+namespace mr::obj {
+
+using NodeId = size_t;
+constexpr NodeId NODE_ID_NULL = std::numeric_limits<size_t>::max();
+
+enum class NodeType {
+    SCENE = 0,
+    OBJECT,
+};
+
+enum class NodeOperation {
+    NONE = 0,
+    UNION,
+    INTERSECT,
+    SUBTRACT,
+};
+
+struct Node;
+
+struct NodeDataScene {
+    NodeId first_child_id;
+};
+
+struct NodeDataObject {
+    // std::string object_type_id; /* TODO. for now only sphere */
+    glm::vec4 attr0; /* currently this is only one attribute */
+};
+
+/* TODO: maybe use std::variant */
+struct NodeData {
+    NodeDataScene scene;
+    NodeDataObject object;
+};
+
+struct Node {
+    std::string node_key;
+    NodeType type;
+    NodeOperation op;
+    float op_factor; /* operation smoothing factor */
+    glm::vec3 pos;
+
+    NodeData data;
+
+    NodeId prev_child_id;
+    NodeId next_child_id;
+    NodeId parent_id;
+
+    /* make node non-copyable to prevent accidentaly copying the result of get_node */
+    Node(const Node &) = delete;
+    Node &operator=(const Node &) = delete;
+    Node(Node &&) = default;
+    Node &operator=(Node &&) = default;
+    Node() = default;
+};
+
+void init();
+void deinit();
+
+Node &get_node(NodeId node_id);
+NodeId get_root_node_id(); /* TODO: should root node have key? */
+
+NodeId create_node(NodeType node_type, std::string_view node_key);
+void delete_node(NodeId node_id);
+
+void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id);
+void remove_child(NodeId child_id);
+
+} // namespace mr::obj
