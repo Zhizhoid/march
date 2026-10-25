@@ -146,7 +146,9 @@ static void create_node_cb(obj::NodeType node_type, std::string_view node_name, 
         test_rand_float(-20, -15)                          //
     );                                                     /* FIXME: placeholder */
 
-    obj::get_node(node_id).data.object.attr0.x = test_rand_float(2, 3); /* FIXME: placeholder */
+    if (node_type == obj::NodeType::OBJECT) {
+        obj::get_node(node_id).data.object.attr0.x = test_rand_float(2, 3); /* FIXME: placeholder */
+    }
 
     vec3 pos = mr::obj::get_node(node_id).pos;
     MR_LOG_INFO("TEST: %f, %f, %f | %f", pos.x, pos.y, pos.z, obj::get_node(node_id).data.object.attr0.x);

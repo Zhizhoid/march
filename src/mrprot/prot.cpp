@@ -75,6 +75,7 @@ static Status write_node(NodeId node_id, CompCtx &ctx) {
     while (child_id != NODE_ID_NULL) {
         if (write_node(child_id, ctx) != Status::OK)
             return Status::ERROR;
+        child_id = get_node(child_id).next_child_id;
     }
 
     obj.type = MR_OBJECT_TYPE_SCENE_END;

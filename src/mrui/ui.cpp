@@ -90,34 +90,48 @@ struct ObjectTree {
     }
 };
 
-static void show_objects_tab() {
-    static ObjectTree object_tree;
+ObjectTree object_tree;
 
-    /* TODO: add add_scene button */
+static void add_node(obj::NodeType node_type, std::string_view node_name) {
+    obj::NodeId selected_node_id = object_tree.selected_node_id;
+
+    obj::NodeId parent_id;
+
+    if (selected_node_id == obj::NODE_ID_NULL) {
+        parent_id = obj::get_root_node_id();
+    } else if (obj::get_node(selected_node_id).type == obj::NodeType::SCENE) {
+        parent_id = object_tree.selected_node_id;
+    } else {
+        parent_id = obj::get_node(selected_node_id).parent_id;
+    }
+
+    /* FIXME: insert as last child instead of first  */
+    obj::NodeId prev_child_id = obj::NODE_ID_NULL;
+
+    if (state.to.create_node_cb != NULL) {
+        state.to.create_node_cb(node_type, node_name, parent_id, prev_child_id);
+    } else {
+        MR_LOG_ERROR("create_node_cb is not set!");
+    }
+}
+
+/* TODO: add removing selection when clicked outside of the nodes */
+static void show_objects_tab() {
     if (ImGui::BeginChild("object_actions", ImVec2(0, 25))) {
         if (ImGui::Button("Add object")) {
-            obj::NodeId selected_node_id = object_tree.selected_node_id;
-
             obj::NodeType node_type = obj::NodeType::OBJECT;
             std::string_view node_name = "Object"; /* FIXME: placeholder, changed based on type and maybe increment */
-            obj::NodeId parent_id;
 
-            if (selected_node_id == obj::NODE_ID_NULL) {
-                parent_id = obj::get_root_node_id();
-            } else if (obj::get_node(selected_node_id).type == obj::NodeType::SCENE) {
-                parent_id = object_tree.selected_node_id;
-            } else {
-                parent_id = obj::get_node(selected_node_id).parent_id;
-            }
+            add_node(node_type, node_name);
+        }
 
-            /* FIXME: insert as last child instead of first  */
-            obj::NodeId prev_child_id = obj::NODE_ID_NULL;
+        ImGui::SameLine();
 
-            if (state.to.create_node_cb != NULL) {
-                state.to.create_node_cb(node_type, node_name, parent_id, prev_child_id);
-            } else {
-                MR_LOG_ERROR("create_node_cb is not set!");
-            }
+        if (ImGui::Button("Add scene")) {
+            obj::NodeType node_type = obj::NodeType::SCENE;
+            std::string_view node_name = "Scene"; /* FIXME: placeholder, maybe increment */
+
+            add_node(node_type, node_name);
         }
     }
     ImGui::EndChild();
