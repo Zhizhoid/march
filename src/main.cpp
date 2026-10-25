@@ -136,9 +136,8 @@ static float test_rand_float(float min, float max) {
     return dis(gen);
 };
 
-static void create_node_cb(obj::NodeType node_type, std::string_view node_name, obj::NodeId parent_id,
-                           obj::NodeId prev_child_id) {
-    obj::NodeId node_id = obj::create_node(node_type, node_name);
+static void handle_node_create(ui::EventDataNodeCreate *data) {
+    obj::NodeId node_id = obj::create_node(data->node_type, data->node_name);
     obj::get_node(node_id).op = obj::NodeOperation::UNION; /* union by default */
     obj::get_node(node_id).pos = vec3(                     //
         test_rand_float(-5, 5),                            //
@@ -146,18 +145,33 @@ static void create_node_cb(obj::NodeType node_type, std::string_view node_name, 
         test_rand_float(-20, -15)                          //
     );                                                     /* FIXME: placeholder */
 
-    if (node_type == obj::NodeType::OBJECT) {
+    if (data->node_type == obj::NodeType::OBJECT) {
         obj::get_node(node_id).data.object.attr0.x = test_rand_float(2, 3); /* FIXME: placeholder */
     }
 
     vec3 pos = mr::obj::get_node(node_id).pos;
     MR_LOG_INFO("TEST: %f, %f, %f | %f", pos.x, pos.y, pos.z, obj::get_node(node_id).data.object.attr0.x);
 
-    obj::add_child(parent_id, node_id, prev_child_id);
+    obj::add_child(data->parent_id, node_id, data->prev_child_id);
 }
 
-static void delete_node_cb(obj::NodeId node_id) {
-    obj::delete_node(node_id);
+static void handle_node_delete(ui::EventDataNodeDelete *data) {
+    obj::delete_node(data->node_id);
+}
+
+static void event_handler_cb(ui::EventType type, void *data) {
+    switch (type) {
+    case ui::EventType::NODE_CREATE:
+        handle_node_create((ui::EventDataNodeCreate *)data);
+        break;
+    case ui::EventType::NODE_DELETE:
+        handle_node_delete((ui::EventDataNodeDelete *)data);
+        break;
+
+    default:
+        MR_LOG_ERROR("unknown event type: %d", (int)type);
+        break;
+    }
 }
 
 int main() {
@@ -186,8 +200,7 @@ int main() {
     SetShaderValue(shader, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
 
     ui::get_state()->to.get_viewport_texture_cb = get_viewport_texture_cb;
-    ui::get_state()->to.create_node_cb = create_node_cb;
-    ui::get_state()->to.delete_node_cb = delete_node_cb;
+    ui::get_state()->to.event_handler_cb = event_handler_cb;
 
     while (!WindowShouldClose()) {
         BeginDrawing();

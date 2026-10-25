@@ -17,11 +17,18 @@ EditorState state;
 
 static void init_state() {
     state.to.get_viewport_texture_cb = NULL;
-    state.to.create_node_cb = NULL;
-    state.to.delete_node_cb = NULL;
+    state.to.event_handler_cb = NULL;
 
     state.from.open = true;
     state.from.log_level_threshold = logs::Level::INFO;
+}
+
+static void dispatch_event(EventType type, void *data) {
+    if (state.to.event_handler_cb != NULL) {
+        state.to.event_handler_cb(type, data);
+    } else {
+        MR_LOG_ERROR("Event handler is not set!");
+    }
 }
 
 /**
@@ -56,11 +63,11 @@ struct ObjectTree {
                 selected_node_id = obj::NODE_ID_NULL;
             }
 
-            if (state.to.delete_node_cb != NULL) {
-                state.to.delete_node_cb(node_id_to_delete);
-            } else {
-                MR_LOG_ERROR("create_node_cb is not set!");
-            }
+            EventDataNodeDelete evt_data = {
+                .node_id = node_id_to_delete,
+            };
+
+            dispatch_event(EventType::NODE_DELETE, &evt_data);
 
             node_id_to_delete = obj::NODE_ID_NULL;
         }
@@ -139,11 +146,14 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
 
     obj::NodeId prev_child_id = obj::get_node(parent_id).data.scene.last_child_id;
 
-    if (state.to.create_node_cb != NULL) {
-        state.to.create_node_cb(node_type, node_name, parent_id, prev_child_id);
-    } else {
-        MR_LOG_ERROR("create_node_cb is not set!");
-    }
+    EventDataNodeCreate evt_data{
+        .node_type = node_type,
+        .node_name = node_name,
+        .parent_id = parent_id,
+        .prev_child_id = prev_child_id,
+    };
+
+    dispatch_event(EventType::NODE_CREATE, &evt_data);
 }
 
 /* TODO: add removing selection when clicked outside of the nodes */
