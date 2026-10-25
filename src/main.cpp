@@ -156,6 +156,10 @@ static void create_node_cb(obj::NodeType node_type, std::string_view node_name, 
     obj::add_child(parent_id, node_id, prev_child_id);
 }
 
+static void delete_node_cb(obj::NodeId node_id) {
+    obj::delete_node(node_id);
+}
+
 int main() {
     MR_LOG_INFO("Starting March! v%s", MARCH_VERSION);
 
@@ -182,6 +186,7 @@ int main() {
 
     ui::get_state()->to.get_viewport_texture_cb = get_viewport_texture_cb;
     ui::get_state()->to.create_node_cb = create_node_cb;
+    ui::get_state()->to.delete_node_cb = delete_node_cb;
 
     while (!WindowShouldClose()) {
         BeginDrawing();

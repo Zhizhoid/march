@@ -17,6 +17,7 @@ EditorState state;
 static void init_state() {
     state.to.get_viewport_texture_cb = NULL;
     state.to.create_node_cb = NULL;
+    state.to.delete_node_cb = NULL;
 
     state.from.open = true;
     state.from.log_level_threshold = logs::Level::INFO;
@@ -42,10 +43,26 @@ void deinit() {
 }
 
 struct ObjectTree {
+    /* TODO: add multi-selection */
     obj::NodeId selected_node_id = obj::NODE_ID_NULL;
+    obj::NodeId node_id_to_delete = obj::NODE_ID_NULL;
 
     void show() {
         show_scene_children(obj::get_root_node_id());
+
+        if (node_id_to_delete != obj::NODE_ID_NULL) {
+            if (selected_node_id == node_id_to_delete) {
+                selected_node_id = obj::NODE_ID_NULL;
+            }
+
+            if (state.to.delete_node_cb != NULL) {
+                state.to.delete_node_cb(node_id_to_delete);
+            } else {
+                MR_LOG_ERROR("create_node_cb is not set!");
+            }
+
+            node_id_to_delete = obj::NODE_ID_NULL;
+        }
     }
 
   private:
@@ -78,6 +95,20 @@ struct ObjectTree {
 
         bool is_open_scene = ImGui::TreeNodeEx((void *)(intptr_t)node_id, flags, "%s", node.name.c_str()) &&
                              node.type == obj::NodeType::SCENE;
+
+        /* TODO: style buttons */
+        if (ImGui::BeginPopupContextItem()) {
+            if (ImGui::MenuItem("Delete")) {
+                /* cannot delete right away to not mess with tree while traversing it */
+                node_id_to_delete = node_id;
+            }
+
+            if (ImGui::MenuItem("Close")) {
+                ImGui::CloseCurrentPopup();
+            }
+
+            ImGui::EndPopup();
+        }
 
         if (ImGui::IsItemFocused()) {
             selected_node_id = node_id;
@@ -116,6 +147,7 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
 
 /* TODO: add removing selection when clicked outside of the nodes */
 static void show_objects_tab() {
+    /* TODO: show icons instead of labels and show action names in via ImGui::SetItemTooltip */
     if (ImGui::BeginChild("object_actions", ImVec2(0, 25))) {
         if (ImGui::Button("Add object")) {
             obj::NodeType node_type = obj::NodeType::OBJECT;
