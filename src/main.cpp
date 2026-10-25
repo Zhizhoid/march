@@ -168,6 +168,7 @@ int main() {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE); /* TODO: fix rendering while resizing */
     InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "March!");
     SetTargetFPS(MR_TARGET_FPS);
+    SetExitKey(KEY_NULL);
 
     obj::init();
     ui::init();

@@ -10,6 +10,7 @@
 /* TODO: maybe add selectable color theme */
 /* TODO: use different font */
 /* TODO: customize styles */
+/* TODO: add shortcuts to various actions */
 namespace mr::ui {
 
 EditorState state;
@@ -295,7 +296,6 @@ static void show_main() {
     ImGui::PopStyleVar();
 
     if (ret) {
-        /* TODO: add shortcuts to actions in menu bar */
         if (ImGui::BeginMenuBar()) {
             show_menu_bar();
             ImGui::EndMenuBar();
