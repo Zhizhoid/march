@@ -105,8 +105,7 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
         parent_id = obj::get_node(selected_node_id).parent_id;
     }
 
-    /* FIXME: insert as last child instead of first  */
-    obj::NodeId prev_child_id = obj::NODE_ID_NULL;
+    obj::NodeId prev_child_id = obj::get_node(parent_id).data.scene.last_child_id;
 
     if (state.to.create_node_cb != NULL) {
         state.to.create_node_cb(node_type, node_name, parent_id, prev_child_id);

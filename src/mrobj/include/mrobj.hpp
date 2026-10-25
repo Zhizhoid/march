@@ -34,7 +34,7 @@ struct Node;
 
 struct NodeDataScene {
     NodeId first_child_id;
-    /* TODO: add NodeId last_child_id; */
+    NodeId last_child_id;
 };
 
 struct NodeDataObject {

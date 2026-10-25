@@ -98,6 +98,7 @@ NodeId create_node(NodeType node_type, std::string_view node_name) {
 
     node.data.object.attr0 = vec4(0, 0, 0, 0);
     node.data.scene.first_child_id = NODE_ID_NULL;
+    node.data.scene.last_child_id = NODE_ID_NULL;
 
     return node_id;
 }
@@ -145,6 +146,10 @@ void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id) {
         prev_child.next_child_id = child_id;
     }
 
+    if (prev_child_id == parent.data.scene.last_child_id) {
+        parent.data.scene.last_child_id = child_id;
+    }
+
     if (child.next_child_id != NODE_ID_NULL) {
         Node &next_child = get_node(child.next_child_id);
 
@@ -160,17 +165,18 @@ void remove_child(NodeId child_id) {
     Node &parent = get_node(child.parent_id);
     assert(parent.type == NodeType::SCENE);
 
-    if (child.prev_child_id == NODE_ID_NULL) {
-        parent.data.scene.first_child_id = child.next_child_id;
-    } else {
+    if (child.prev_child_id != NODE_ID_NULL) {
         Node &prev_child = get_node(child.prev_child_id);
         prev_child.next_child_id = child.next_child_id;
+    } else {
+        parent.data.scene.first_child_id = child.next_child_id;
     }
 
     if (child.next_child_id != NODE_ID_NULL) {
         Node &next_child = get_node(child.next_child_id);
-
         next_child.prev_child_id = child.prev_child_id;
+    } else {
+        parent.data.scene.last_child_id = child.prev_child_id;
     }
 
     child.parent_id = NODE_ID_NULL;
