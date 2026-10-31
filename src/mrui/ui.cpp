@@ -439,8 +439,12 @@ static void show_main() {
     const ImGuiViewport *viewport = ImGui::GetMainViewport();
 
     /* TODO: change style to make window backgrounds opaque */
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDecoration |
-                             ImGuiWindowFlags_NoMove | ImGuiWindowFlags_MenuBar;
+    ImGuiWindowFlags flags =                    //
+        ImGuiWindowFlags_NoSavedSettings |      //
+        ImGuiWindowFlags_NoDecoration |         //
+        ImGuiWindowFlags_NoMove |               //
+        ImGuiWindowFlags_MenuBar |              //
+        ImGuiWindowFlags_NoBringToFrontOnFocus; //
 
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
