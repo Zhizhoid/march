@@ -120,6 +120,4 @@ struct NodeRef {
     }
 };
 
-NodeRef get_root_node_ref();
-
 } // namespace mr::obj
