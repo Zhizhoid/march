@@ -12,19 +12,20 @@ constexpr NodeId NODE_POOL_INIT_CAPACITY = 128;
 constexpr uint64_t NODE_ID_MASK_POOL_IDX = 0x00000000FFFFFFFF;
 constexpr uint32_t POOL_IDX_NULL = std::numeric_limits<uint32_t>::max();
 
-struct NodePoolElem {
+struct NodePoolSlot {
     Node node;
     uint32_t free_next_idx = POOL_IDX_NULL;
+    bool occupied = false;
 };
 
 struct NodePool {
-    std::vector<NodePoolElem> slots;
+    std::vector<NodePoolSlot> slots;
     uint32_t free_head_idx = POOL_IDX_NULL;
 
     void init(size_t initial_size) {
         assert(initial_size > 0);
 
-        slots = std::vector<NodePoolElem>(initial_size);
+        slots = std::vector<NodePoolSlot>(initial_size);
 
         free_head_idx = 0;
         for (size_t i = 0; i < slots.size() - 1; i++) {
@@ -53,10 +54,13 @@ struct NodePool {
         uint32_t idx = free_head_idx;
         free_head_idx = slots[free_head_idx].free_next_idx;
 
+        slots[idx].occupied = true;
+
         return idx;
     }
 
     void free_slot(uint32_t idx) {
+        slots[idx].occupied = false;
         slots[idx].free_next_idx = free_head_idx;
         free_head_idx = idx;
     }
@@ -89,6 +93,21 @@ NodeId get_root_node_id() {
     return root_node_id;
 }
 
+bool node_exists(NodeId node_id) {
+    if (node_id == NODE_ID_NULL)
+        return false;
+
+    uint32_t idx = get_pool_idx(node_id);
+
+    if (idx >= pool.slots.size())
+        return false;
+
+    if (!pool.slots[idx].occupied)
+        return false;
+
+    return pool.slots[idx].node.id == node_id;
+}
+
 static NodeId allocate_node_id() {
     uint64_t pool_idx = pool.get_slot();
     uint64_t gen = next_node_gen++;
@@ -103,6 +122,7 @@ NodeId create_node(NodeType node_type, std::string_view node_name) {
     NodeId node_id = allocate_node_id();
     Node &node = get_node(node_id);
 
+    node.id = node_id;
     node.name = std::move(name_copy);
     node.type = node_type;
     node.op = NodeOperation::NONE;

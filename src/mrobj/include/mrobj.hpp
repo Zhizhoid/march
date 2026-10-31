@@ -52,6 +52,7 @@ struct NodeData {
 };
 
 struct Node {
+    NodeId id = NODE_ID_NULL;
     /* TODO: maybe change from string to some statically sized storage type (and add max name length) */
     std::string name;
     NodeType type;
@@ -78,6 +79,8 @@ void deinit();
 
 Node &get_node(NodeId node_id);
 NodeId get_root_node_id();
+
+bool node_exists(NodeId node_id);
 
 NodeId create_node(NodeType node_type, std::string_view node_name);
 void delete_node(NodeId node_id);

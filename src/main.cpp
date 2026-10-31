@@ -158,10 +158,14 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
 }
 
 static void handle_node_delete(ui::EventDataNodeDelete *data) {
+    assert(obj::node_exists(data->node_id));
+
     obj::delete_node(data->node_id);
 }
 
 static void handle_node_update(ui::EventDataNodeUpdate *data) {
+    assert(obj::node_exists(data->node_id));
+
     obj::Node &node = obj::get_node(data->node_id);
     node.name = data->name;
 }

@@ -222,7 +222,8 @@ struct ObjectProperties {
             obj::NodeId prev_shown_node_id = shown_node_id;
             shown_node_id = object_tree.selected_node_id;
 
-            if (prev_shown_node_id != obj::NODE_ID_NULL) {
+            /* previously shown node might already be deleted */
+            if (prev_shown_node_id != obj::NODE_ID_NULL && obj::node_exists(prev_shown_node_id)) {
                 EventDataNodeUpdate evt_data;
                 evt_data.node_id = prev_shown_node_id;
                 fill_upd_event_data(evt_data);
@@ -264,6 +265,7 @@ struct ObjectProperties {
         }
 
         if (changed) {
+            /* shown must exist, no need to check */
             EventDataNodeUpdate evt_data;
             evt_data.node_id = shown_node_id;
             fill_upd_event_data(evt_data);
