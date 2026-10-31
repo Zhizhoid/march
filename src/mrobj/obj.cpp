@@ -1,4 +1,7 @@
 #include <mrobj.hpp>
+
+#include <cstdint>
+#include <limits>
 #include <vector>
 
 using namespace glm;
@@ -6,59 +9,62 @@ using namespace glm;
 namespace mr::obj {
 
 constexpr NodeId NODE_POOL_INIT_CAPACITY = 128;
+constexpr uint64_t NODE_ID_MASK_POOL_IDX = 0x00000000FFFFFFFF;
+constexpr uint32_t POOL_IDX_NULL = std::numeric_limits<uint32_t>::max();
 
 struct NodePoolElem {
     Node node;
-    NodeId free_next = NODE_ID_NULL;
+    uint32_t free_next_idx = POOL_IDX_NULL;
 };
 
 struct NodePool {
     std::vector<NodePoolElem> slots;
-    NodeId free_head = NODE_ID_NULL;
+    uint32_t free_head_idx = POOL_IDX_NULL;
 
     void init(size_t initial_size) {
         assert(initial_size > 0);
 
         slots = std::vector<NodePoolElem>(initial_size);
 
-        free_head = 0;
+        free_head_idx = 0;
         for (size_t i = 0; i < slots.size() - 1; i++) {
-            slots[i].free_next = i + 1;
+            slots[i].free_next_idx = i + 1;
         }
-        slots[slots.size() - 1].free_next = NODE_ID_NULL;
+        slots[slots.size() - 1].free_next_idx = POOL_IDX_NULL;
     }
 
     void deinit() {
         slots.clear();
         slots.shrink_to_fit();
-        free_head = NODE_ID_NULL;
+        free_head_idx = POOL_IDX_NULL;
     }
 
-    NodeId get_slot() {
-        if (free_head == NODE_ID_NULL) {
-            free_head = slots.size();
+    uint32_t get_slot() {
+        if (free_head_idx == POOL_IDX_NULL) {
+            free_head_idx = (uint32_t)slots.size();
             slots.resize(slots.size() * 2);
 
-            for (size_t i = free_head; i < slots.size() - 1; i++) {
-                slots[i].free_next = i + 1;
+            for (size_t i = (size_t)free_head_idx; i < slots.size() - 1; i++) {
+                slots[i].free_next_idx = (uint32_t)i + 1;
             }
-            slots[slots.size() - 1].free_next = NODE_ID_NULL;
+            slots[slots.size() - 1].free_next_idx = POOL_IDX_NULL;
         }
 
-        NodeId id = free_head;
-        free_head = slots[free_head].free_next;
+        uint32_t idx = free_head_idx;
+        free_head_idx = slots[free_head_idx].free_next_idx;
 
-        return id;
+        return idx;
     }
 
-    void free_slot(NodeId id) {
-        slots[id].free_next = free_head;
-        free_head = id;
+    void free_slot(uint32_t idx) {
+        slots[idx].free_next_idx = free_head_idx;
+        free_head_idx = idx;
     }
 };
 
 NodePool pool;
 NodeId root_node_id;
+uint32_t next_node_gen = 0;
 
 void init() {
     pool.init(NODE_POOL_INIT_CAPACITY);
@@ -70,8 +76,12 @@ void deinit() {
     pool.deinit();
 }
 
+static constexpr uint32_t get_pool_idx(NodeId node_id) {
+    return (uint32_t)(node_id & NODE_ID_MASK_POOL_IDX);
+}
+
 Node &get_node(NodeId node_id) {
-    return pool.slots[node_id].node;
+    return pool.slots[get_pool_idx(node_id)].node;
 }
 
 /* root node is always of type scene */
@@ -79,12 +89,18 @@ NodeId get_root_node_id() {
     return root_node_id;
 }
 
+static NodeId allocate_node_id() {
+    uint64_t pool_idx = pool.get_slot();
+    uint64_t gen = next_node_gen++;
+    return (gen << 32) | pool_idx;
+}
+
 /* invalidates all references to existing nodes */
 NodeId create_node(NodeType node_type, std::string_view node_name) {
     /* just in case name references the name of an existing node */
     std::string name_copy(node_name);
 
-    NodeId node_id = pool.get_slot();
+    NodeId node_id = allocate_node_id();
     Node &node = get_node(node_id);
 
     node.name = std::move(name_copy);
@@ -119,7 +135,7 @@ void delete_node(NodeId node_id) {
 
     node = {};
 
-    pool.free_slot(node_id);
+    pool.free_slot(get_pool_idx(node_id));
 }
 
 /* if prev_child_id == NODE_ID_NULL, adds child as first child */

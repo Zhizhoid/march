@@ -1,7 +1,9 @@
 #include <mrui.hpp>
 
 #include <array>
+#include <cstdint>
 #include <imgui.h>
+#include <imgui_stdlib.h>
 #include <mrlogs.hpp>
 #include <mrobj.hpp>
 #include <rlImGui.h>
@@ -84,6 +86,7 @@ struct ObjectTree {
         }
     }
 
+    /* TODO: do something to make scenes easier to distinguish from nodes in the tree (e.g. bold name) */
     void show_node(obj::NodeId node_id) {
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow |
                                    ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanFullWidth |
@@ -95,7 +98,7 @@ struct ObjectTree {
             flags |= ImGuiTreeNodeFlags_Selected;
         }
 
-        ImGui::SetNextItemStorageID((ImGuiID)node_id);
+        ImGui::SetNextItemStorageID((ImGuiID)obj::get_gen(node_id));
 
         if (node.type == obj::NodeType::OBJECT) {
             flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_Bullet;
@@ -159,6 +162,7 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
 /* TODO: add removing selection when clicked outside of the nodes */
 static void show_objects_tab() {
     /* TODO: show icons instead of labels and show action names in via ImGui::SetItemTooltip */
+    /* TODO: add padding, center buttons, other style fixes */
     if (ImGui::BeginChild("object_actions", ImVec2(0, 25))) {
         if (ImGui::Button("Add object")) {
             obj::NodeType node_type = obj::NodeType::OBJECT;
@@ -206,9 +210,78 @@ static void show_viewport() {
     }
 }
 
+struct ObjectProperties {
+    obj::NodeId shown_node_id = obj::NODE_ID_NULL;
+    std::string name_str;
+
+    /* TODO: add padding, other style fixes */
+    void show() {
+        bool selected_node_changed = object_tree.selected_node_id != shown_node_id;
+
+        if (selected_node_changed) {
+            obj::NodeId prev_shown_node_id = shown_node_id;
+            shown_node_id = object_tree.selected_node_id;
+
+            if (prev_shown_node_id != obj::NODE_ID_NULL) {
+                EventDataNodeUpdate evt_data;
+                evt_data.node_id = prev_shown_node_id;
+                fill_upd_event_data(evt_data);
+                MR_LOG_DEBUG("Updating node because another node is selected (node_id = " MR_OBJ_FS_NODE_ID ")",
+                             prev_shown_node_id);
+                dispatch_event(EventType::NODE_UPDATE, &evt_data);
+            }
+
+            if (shown_node_id != obj::NODE_ID_NULL) {
+                obj::Node &selected_node = obj::get_node(shown_node_id);
+                name_str = selected_node.name;
+            } else {
+                /* reset JIC */
+                name_str = "";
+            }
+        }
+
+        if (shown_node_id == obj::NODE_ID_NULL) {
+            ImGui::TextWrapped("Select something to view its properties");
+            return;
+        }
+
+        obj::Node &node = obj::get_node(shown_node_id);
+        bool changed = false;
+
+        ImGui::Text("Type:");
+        ImGui::SameLine();
+        ImGui::Text(node.type == obj::NodeType::OBJECT ? "Object" : "Scene");
+
+        ImGui::Text("Name:");
+        ImGui::SameLine();
+        ImGui::PushID(((void *)(intptr_t)obj::get_gen(shown_node_id)));
+        ImGui::InputText("##input_name", &name_str);
+        ImGui::PopID();
+
+        /* if item was deactivated by selecting a different node - data was already saved for the prev node */
+        if (ImGui::IsItemDeactivated() && !selected_node_changed) {
+            changed = true;
+        }
+
+        if (changed) {
+            EventDataNodeUpdate evt_data;
+            evt_data.node_id = shown_node_id;
+            fill_upd_event_data(evt_data);
+            MR_LOG_DEBUG("Updating node (node_id = " MR_OBJ_FS_NODE_ID ")", shown_node_id);
+            dispatch_event(EventType::NODE_UPDATE, &evt_data);
+        }
+    }
+
+  private:
+    void fill_upd_event_data(EventDataNodeUpdate &evt_data) {
+        evt_data.name = name_str;
+    }
+};
+
+ObjectProperties object_properties;
+
 static void show_object_properties_tab() {
-    /* TODO */
-    ImGui::Text("TODO: object_properties_tab");
+    object_properties.show();
 }
 
 /* TODO: maybe define minimum width for columns */
@@ -240,7 +313,7 @@ static void show_main_layout() {
 
         if (ImGui::TableSetColumnIndex(2)) {
             if (ImGui::BeginChild("Object properties###object_properties_tab", ImVec2(0, 0))) {
-                show_object_properties_tab();
+                show_object_properties_tab(); /* depends on show_objects_tab() */
             }
             ImGui::EndChild();
         }

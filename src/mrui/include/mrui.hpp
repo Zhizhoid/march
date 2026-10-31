@@ -3,6 +3,7 @@
 #include <mrlogs.hpp>
 #include <mrobj.hpp>
 #include <raylib.h>
+#include <string_view>
 
 namespace mr::ui {
 
@@ -31,6 +32,7 @@ EditorState *get_state();
 enum class EventType {
     NODE_CREATE,
     NODE_DELETE,
+    NODE_UPDATE,
 };
 
 struct EventDataNodeCreate {
@@ -42,6 +44,11 @@ struct EventDataNodeCreate {
 
 struct EventDataNodeDelete {
     obj::NodeId node_id;
+};
+
+struct EventDataNodeUpdate {
+    obj::NodeId node_id;
+    std::string_view name;
 };
 
 } // namespace mr::ui

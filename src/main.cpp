@@ -25,6 +25,8 @@ constexpr int MR_MAX_OBJECTS = 256;
 
 static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
 
+/* TODO: add anti-aliasing */
+
 static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
     logs::Level level;
     const char *tag = "UNKNOWN_MESSAGE_TYPE";
@@ -159,6 +161,11 @@ static void handle_node_delete(ui::EventDataNodeDelete *data) {
     obj::delete_node(data->node_id);
 }
 
+static void handle_node_update(ui::EventDataNodeUpdate *data) {
+    obj::Node &node = obj::get_node(data->node_id);
+    node.name = data->name;
+}
+
 static void event_handler_cb(ui::EventType type, void *data) {
     switch (type) {
     case ui::EventType::NODE_CREATE:
@@ -167,9 +174,12 @@ static void event_handler_cb(ui::EventType type, void *data) {
     case ui::EventType::NODE_DELETE:
         handle_node_delete((ui::EventDataNodeDelete *)data);
         break;
+    case ui::EventType::NODE_UPDATE:
+        handle_node_update((ui::EventDataNodeUpdate *)data);
+        break;
 
     default:
-        MR_LOG_ERROR("unknown event type: %d", (int)type);
+        MR_LOG_ERROR("Unknown event type: %d", (int)type);
         break;
     }
 }

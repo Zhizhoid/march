@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cinttypes>
 #include <glm/glm.hpp>
 #include <limits>
 #include <string>
@@ -15,8 +16,10 @@
 
 namespace mr::obj {
 
-using NodeId = size_t;
-constexpr NodeId NODE_ID_NULL = std::numeric_limits<size_t>::max();
+using NodeId = uint64_t;
+inline constexpr NodeId NODE_ID_NULL = std::numeric_limits<size_t>::max();
+
+#define MR_OBJ_FS_NODE_ID "%" PRIu64
 
 enum class NodeType {
     SCENE = 0,
@@ -49,6 +52,7 @@ struct NodeData {
 };
 
 struct Node {
+    /* TODO: maybe change from string to some statically sized storage type (and add max name length) */
     std::string name;
     NodeType type;
     NodeOperation op;
@@ -82,5 +86,9 @@ void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id);
 void remove_child(NodeId child_id);
 
 void clear_root_scene();
+
+constexpr uint32_t get_gen(NodeId node_id) {
+    return (uint32_t)(node_id >> 32);
+}
 
 } // namespace mr::obj

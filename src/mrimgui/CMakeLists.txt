@@ -9,10 +9,13 @@ add_library(mrimgui
     ${CMAKE_SOURCE_DIR}/deps/imgui/imgui_widgets.cpp
     ${CMAKE_SOURCE_DIR}/deps/imgui/imgui_demo.cpp
 
+    ${CMAKE_SOURCE_DIR}/deps/imgui/misc/cpp/imgui_stdlib.cpp
+
     ${CMAKE_SOURCE_DIR}/deps/rlImGui/rlImGui.cpp
 )
 target_include_directories(mrimgui PUBLIC
     ${CMAKE_SOURCE_DIR}/deps/imgui
+    ${CMAKE_SOURCE_DIR}/deps/imgui/misc/cpp
     ${CMAKE_SOURCE_DIR}/deps/rlImGui
 )
 target_link_libraries(mrimgui PRIVATE project_options_external)
