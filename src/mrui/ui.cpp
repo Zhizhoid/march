@@ -272,7 +272,6 @@ struct ObjectProperties {
             EventDataNodeUpdate evt_data;
             evt_data.node_id = shown_node->id;
             fill_upd_event_data(evt_data);
-            MR_LOG_DEBUG("Updating node (node_id = " MR_OBJ_FS_NODE_ID ")", shown_node->id);
             dispatch_event(EventType::NODE_UPDATE, &evt_data);
         }
     }
@@ -298,7 +297,7 @@ struct ObjectProperties {
     void show_pos(bool &changed, bool selected_node_changed) {
         ImGui::Text("Position:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##pos", (float *)&node_pos, 0.1f)) {
+        if (ImGui::DragFloat3("##pos", (float *)&node_pos, 0.1, 0, 0, "%.3f", ImGuiSliderFlags_NoRoundToFormat)) {
             changed = true;
         } else if (ImGui::IsItemDeactivated() && !selected_node_changed) {
             changed = true;

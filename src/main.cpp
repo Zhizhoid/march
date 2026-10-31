@@ -1,7 +1,6 @@
 #include "mrobj.hpp"
 #include <cstdint>
 #include <filesystem>
-#include <random>
 #include <string_view>
 
 #include <mrcommon.hpp>
@@ -132,36 +131,30 @@ static RenderTexture2D *get_viewport_texture_cb(int viewport_width, int viewport
     return &texture_viewport;
 }
 
-static float test_rand_float(float min, float max) {
-    static std::mt19937 gen;
-    std::uniform_real_distribution<float> dis(min, max);
-    return dis(gen);
-};
-
 static void handle_node_create(ui::EventDataNodeCreate *data) {
     obj::NodeId node_id = obj::create_node(data->node_type, data->node_name);
     obj::NodeRef node(node_id);
     node->op = obj::NodeOperation::UNION; /* union by default */
-    node->pos = vec3(                     //
-        test_rand_float(-5, 5),           //
-        test_rand_float(-3, 3),           //
-        test_rand_float(-20, -15)         //
-    );                                    /* FIXME: placeholder */
+    node->pos = vec3(0, 0, 0);
 
     if (data->node_type == obj::NodeType::OBJECT) {
-        node->data.object.attr0.x = test_rand_float(2, 3); /* FIXME: placeholder */
+        node->data.object.attr0.x = 1; /* FIXME: placeholder */
     }
 
-    vec3 pos = node->pos;
-    MR_LOG_INFO("TEST: %f, %f, %f | %f", pos.x, pos.y, pos.z, node->data.object.attr0.x);
-
     obj::add_child(data->parent_id, node_id, data->prev_child_id);
+
+    MR_LOG_DEBUG("Created node:\n"
+                 "node_id = " MR_OBJ_FS_NODE_ID "\n"
+                 "type = %s\n",
+                 node_id, (data->node_type == obj::NodeType::OBJECT ? "Object" : "Scene"));
 }
 
 static void handle_node_delete(ui::EventDataNodeDelete *data) {
     assert(obj::node_exists(data->node_id));
 
     obj::delete_node(data->node_id);
+
+    MR_LOG_DEBUG("Deleted node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
 }
 
 static void handle_node_update(ui::EventDataNodeUpdate *data) {
@@ -170,6 +163,8 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
     obj::NodeRef node(data->node_id);
     node->name = data->name;
     node->pos = data->pos;
+
+    MR_LOG_DEBUG("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
 }
 
 static void event_handler_cb(ui::EventType type, void *data) {

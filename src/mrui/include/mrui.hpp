@@ -47,6 +47,7 @@ struct EventDataNodeDelete {
 };
 
 struct EventDataNodeUpdate {
+    /* TODO: maybe add flags for partial update */
     obj::NodeId node_id;
     std::string_view name;
     glm::vec3 pos;
