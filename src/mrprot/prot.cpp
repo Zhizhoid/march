@@ -68,12 +68,9 @@ static Status write_node(NodeRef node, CompCtx &ctx) {
     if (write_obj(obj, ctx) != Status::OK)
         return Status::ERROR;
 
-    NodeId child_id = node->data.scene.first_child_id;
-
-    while (child_id != NODE_ID_NULL) {
-        if (write_node(NodeRef(child_id), ctx) != Status::OK)
+    for (auto child = SceneRef(node).get_first_child(); child.exists(); child = child.get_next_child()) {
+        if (write_node(child, ctx) != Status::OK)
             return Status::ERROR;
-        child_id = get_node(child_id).next_child_id;
     }
 
     obj.type = MR_OBJECT_TYPE_SCENE_END;
@@ -95,18 +92,14 @@ Status compile(ObjectData *dst, size_t dst_size, size_t &obj_cnt, std::string &e
         .error = error,
     };
 
-    NodeRef root(get_root_node_id());
-
     /* root node is always of type scene */
-    NodeId child_id = root->data.scene.first_child_id;
+    SceneRef root(get_root_node_id());
 
-    while (child_id != NODE_ID_NULL) {
-        if (write_node(NodeRef(child_id), ctx) != Status::OK) {
+    for (auto child = root.get_first_child(); child.exists(); child = child.get_next_child()) {
+        if (write_node(child, ctx) != Status::OK) {
             obj_cnt = 0;
             return Status::ERROR;
         }
-
-        child_id = get_node(child_id).next_child_id;
     }
 
     obj_cnt = ctx.p - ctx.dst;

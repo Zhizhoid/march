@@ -58,7 +58,7 @@ struct ObjectTree {
     obj::NodeId node_id_to_delete = obj::NODE_ID_NULL;
 
     void show() {
-        show_scene_children(obj::NodeRef(obj::get_root_node_id()));
+        show_scene_children(obj::SceneRef(obj::get_root_node_id()));
         register_shortcuts();
 
         if (node_id_to_delete != obj::NODE_ID_NULL) {
@@ -85,13 +85,9 @@ struct ObjectTree {
         }
     }
 
-    void show_scene_children(obj::NodeRef node) {
-        obj::NodeId child_id = node->data.scene.first_child_id;
-
-        /* TODO: maybe NodeRef should be extended to make these kinds of things cleaner? */
-        while (child_id != obj::NODE_ID_NULL) {
-            show_node(obj::NodeRef(child_id));
-            child_id = obj::get_node(child_id).next_child_id;
+    void show_scene_children(obj::SceneRef scene) {
+        for (auto child = scene.get_first_child(); child.exists(); child = child.get_next_child()) {
+            show_node(child);
         }
     }
 
@@ -132,7 +128,7 @@ struct ObjectTree {
         }
 
         if (is_open_scene) {
-            show_scene_children(node);
+            show_scene_children(obj::SceneRef(node));
             ImGui::TreePop();
         }
     }

@@ -107,8 +107,6 @@ struct NodeRef {
         return &get_node(node_id);
     }
 
-    /* wrappers */
-
     constexpr NodeRef get_prev_child() {
         return NodeRef((*this)->prev_child_id);
     }
@@ -117,6 +115,30 @@ struct NodeRef {
     }
     constexpr NodeRef get_parent() {
         return NodeRef((*this)->parent_id);
+    }
+
+    constexpr bool exists() {
+        return obj::node_exists(node_id);
+    }
+    constexpr void add_child(NodeRef child, NodeRef prev_child) {
+        obj::add_child(node_id, child.node_id, prev_child.node_id);
+    }
+    constexpr void orphan() {
+        obj::remove_child(node_id);
+    }
+};
+
+struct SceneRef : NodeRef {
+    explicit constexpr SceneRef(NodeRef node) : NodeRef(node.node_id) {
+    }
+    explicit constexpr SceneRef(NodeId node_id) : NodeRef(node_id) {
+    }
+
+    constexpr NodeRef get_first_child() {
+        return NodeRef((*this)->data.scene.first_child_id);
+    }
+    constexpr NodeRef get_last_child() {
+        return NodeRef((*this)->data.scene.last_child_id);
     }
 };
 
