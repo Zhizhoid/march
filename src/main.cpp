@@ -169,6 +169,7 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
 
     obj::NodeRef node(data->node_id);
     node->name = data->name;
+    node->pos = data->pos;
 }
 
 static void event_handler_cb(ui::EventType type, void *data) {

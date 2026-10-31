@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <glm/glm.hpp>
 #include <imgui.h>
 #include <imgui_stdlib.h>
 #include <mrlogs.hpp>
@@ -219,7 +220,9 @@ static void show_viewport() {
 
 struct ObjectProperties {
     obj::NodeRef shown_node = obj::NodeRef::null();
-    std::string name_str;
+
+    std::string node_name_str;
+    glm::vec3 node_pos;
 
     /* TODO: add padding, other style fixes */
     void show() {
@@ -240,10 +243,12 @@ struct ObjectProperties {
             }
 
             if (shown_node.exists()) {
-                name_str = shown_node->name;
+                node_name_str = shown_node->name;
+                node_pos = shown_node->pos;
             } else {
                 /* reset JIC */
-                name_str = "";
+                node_name_str = "";
+                node_pos = glm::vec3(0, 0, 0);
             }
         }
 
@@ -258,6 +263,7 @@ struct ObjectProperties {
 
         show_type();
         show_name(changed, selected_node_changed);
+        show_pos(changed, selected_node_changed);
 
         ImGui::PopID();
 
@@ -281,7 +287,7 @@ struct ObjectProperties {
     void show_name(bool &changed, bool selected_node_changed) {
         ImGui::Text("Name:");
         ImGui::SameLine();
-        ImGui::InputText("##input_name", &name_str);
+        ImGui::InputText("##input_name", &node_name_str);
 
         /* if item was deactivated by selecting a different node - data was already saved for the prev node */
         if (ImGui::IsItemDeactivated() && !selected_node_changed) {
@@ -289,8 +295,19 @@ struct ObjectProperties {
         }
     }
 
+    void show_pos(bool &changed, bool selected_node_changed) {
+        ImGui::Text("Position:");
+        ImGui::SameLine();
+        if (ImGui::DragFloat3("##pos", (float *)&node_pos, 0.1f)) {
+            changed = true;
+        } else if (ImGui::IsItemDeactivated() && !selected_node_changed) {
+            changed = true;
+        }
+    }
+
     void fill_upd_event_data(EventDataNodeUpdate &evt_data) {
-        evt_data.name = name_str;
+        evt_data.name = node_name_str;
+        evt_data.pos = node_pos;
     }
 };
 
