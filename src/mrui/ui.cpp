@@ -54,25 +54,25 @@ void deinit() {
 
 struct ObjectTree {
     /* TODO: add multi-selection */
-    obj::NodeId selected_node_id = obj::NODE_ID_NULL;
-    obj::NodeId node_id_to_delete = obj::NODE_ID_NULL;
+    obj::NodeRef selected_node = obj::NodeRef::null();
+    obj::NodeRef node_to_delete = obj::NodeRef::null();
 
     void show() {
         show_scene_children(obj::SceneRef(obj::get_root_node_id()));
         register_shortcuts();
 
-        if (node_id_to_delete != obj::NODE_ID_NULL) {
-            if (selected_node_id == node_id_to_delete) {
-                selected_node_id = obj::NODE_ID_NULL;
+        if (!node_to_delete.is_null()) {
+            if (selected_node == node_to_delete) {
+                selected_node = obj::NodeRef::null();
             }
 
             EventDataNodeDelete evt_data = {
-                .node_id = node_id_to_delete,
+                .node_id = node_to_delete->id,
             };
 
             dispatch_event(EventType::NODE_DELETE, &evt_data);
 
-            node_id_to_delete = obj::NODE_ID_NULL;
+            node_to_delete = obj::NodeRef::null();
         }
     }
 
@@ -80,8 +80,8 @@ struct ObjectTree {
     void register_shortcuts() {
         /* TODO: maybe this shortcut should be on the main window and not ImGuiInputFlags_RouteGlobal */
         if (ImGui::Shortcut(ImGuiKey_Delete, ImGuiInputFlags_RouteGlobal)) {
-            if (selected_node_id != obj::NODE_ID_NULL)
-                schedule_node_delete(selected_node_id);
+            if (!selected_node.is_null())
+                schedule_node_delete(selected_node);
         }
     }
 
@@ -97,7 +97,7 @@ struct ObjectTree {
                                    ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanFullWidth |
                                    ImGuiTreeNodeFlags_DrawLinesToNodes;
 
-        if (node->id == selected_node_id) {
+        if (node == selected_node) {
             flags |= ImGuiTreeNodeFlags_Selected;
         }
 
@@ -113,7 +113,7 @@ struct ObjectTree {
         /* TODO: style buttons */
         if (ImGui::BeginPopupContextItem()) {
             if (ImGui::MenuItem("Delete")) {
-                schedule_node_delete(node->id);
+                schedule_node_delete(node);
             }
 
             if (ImGui::MenuItem("Close")) {
@@ -124,7 +124,7 @@ struct ObjectTree {
         }
 
         if (ImGui::IsItemFocused()) {
-            selected_node_id = node->id;
+            selected_node = node;
         }
 
         if (is_open_scene) {
@@ -133,34 +133,33 @@ struct ObjectTree {
         }
     }
 
-    void schedule_node_delete(obj::NodeId node_id) {
+    void schedule_node_delete(obj::NodeRef node) {
         /* cannot delete right away to not mess with tree while traversing it */
-        node_id_to_delete = node_id;
+        node_to_delete = node;
     }
 };
 
 ObjectTree object_tree;
 
 static void add_node(obj::NodeType node_type, std::string_view node_name) {
-    obj::NodeId selected_node_id = object_tree.selected_node_id;
+    obj::NodeRef selected_node = object_tree.selected_node;
+    obj::SceneRef parent;
 
-    obj::NodeId parent_id;
-
-    if (selected_node_id == obj::NODE_ID_NULL) {
-        parent_id = obj::get_root_node_id();
-    } else if (obj::get_node(selected_node_id).type == obj::NodeType::SCENE) {
-        parent_id = object_tree.selected_node_id;
+    if (selected_node.is_null()) {
+        parent = obj::SceneRef(obj::get_root_node_id());
+    } else if (selected_node->type == obj::NodeType::SCENE) {
+        parent = obj::SceneRef(selected_node);
     } else {
-        /* TODO: maybe use  selected_node_id as prev_child_id instead? */
-        parent_id = obj::get_node(selected_node_id).parent_id;
+        /* TODO: maybe use selected_node as prev_child instead? */
+        parent = selected_node.get_parent();
     }
 
-    obj::NodeId prev_child_id = obj::get_node(parent_id).data.scene.last_child_id;
+    obj::NodeId prev_child_id = parent->data.scene.last_child_id;
 
     EventDataNodeCreate evt_data{
         .node_type = node_type,
         .node_name = node_name,
-        .parent_id = parent_id,
+        .parent_id = parent->id,
         .prev_child_id = prev_child_id,
     };
 
@@ -219,51 +218,47 @@ static void show_viewport() {
 }
 
 struct ObjectProperties {
-    obj::NodeId shown_node_id = obj::NODE_ID_NULL;
+    obj::NodeRef shown_node = obj::NodeRef::null();
     std::string name_str;
 
     /* TODO: add padding, other style fixes */
     void show() {
-        bool selected_node_changed = object_tree.selected_node_id != shown_node_id;
+        bool selected_node_changed = shown_node != object_tree.selected_node;
 
         if (selected_node_changed) {
-            obj::NodeId prev_shown_node_id = shown_node_id;
-            shown_node_id = object_tree.selected_node_id;
+            obj::NodeRef prev_shown_node = shown_node;
+            shown_node = object_tree.selected_node;
 
             /* previously shown node might already be deleted */
-            if (prev_shown_node_id != obj::NODE_ID_NULL && obj::node_exists(prev_shown_node_id)) {
+            if (prev_shown_node.exists()) {
                 EventDataNodeUpdate evt_data;
-                evt_data.node_id = prev_shown_node_id;
+                evt_data.node_id = prev_shown_node->id;
                 fill_upd_event_data(evt_data);
                 MR_LOG_DEBUG("Updating node because another node is selected (node_id = " MR_OBJ_FS_NODE_ID ")",
-                             prev_shown_node_id);
+                             prev_shown_node->id);
                 dispatch_event(EventType::NODE_UPDATE, &evt_data);
             }
 
-            if (shown_node_id != obj::NODE_ID_NULL) {
-                obj::NodeRef selected_node(shown_node_id);
-                name_str = selected_node->name;
+            if (shown_node.exists()) {
+                name_str = shown_node->name;
             } else {
                 /* reset JIC */
                 name_str = "";
             }
         }
 
-        if (shown_node_id == obj::NODE_ID_NULL) {
+        if (!shown_node.exists()) {
             ImGui::TextWrapped("Select something to view its properties");
             return;
         }
 
-        obj::NodeRef node(shown_node_id);
         bool changed = false;
 
-        ImGui::Text("Type:");
-        ImGui::SameLine();
-        ImGui::Text(node->type == obj::NodeType::OBJECT ? "Object" : "Scene");
+        show_type();
 
         ImGui::Text("Name:");
         ImGui::SameLine();
-        ImGui::PushID(((void *)(intptr_t)obj::get_gen(shown_node_id)));
+        ImGui::PushID(((void *)(intptr_t)obj::get_gen(shown_node->id)));
         ImGui::InputText("##input_name", &name_str);
         ImGui::PopID();
 
@@ -275,14 +270,20 @@ struct ObjectProperties {
         if (changed) {
             /* shown must exist, no need to check */
             EventDataNodeUpdate evt_data;
-            evt_data.node_id = shown_node_id;
+            evt_data.node_id = shown_node->id;
             fill_upd_event_data(evt_data);
-            MR_LOG_DEBUG("Updating node (node_id = " MR_OBJ_FS_NODE_ID ")", shown_node_id);
+            MR_LOG_DEBUG("Updating node (node_id = " MR_OBJ_FS_NODE_ID ")", shown_node->id);
             dispatch_event(EventType::NODE_UPDATE, &evt_data);
         }
     }
 
   private:
+    void show_type() {
+        ImGui::Text("Type:");
+        ImGui::SameLine();
+        ImGui::Text(shown_node->type == obj::NodeType::OBJECT ? "Object" : "Scene");
+    }
+
     void fill_upd_event_data(EventDataNodeUpdate &evt_data) {
         evt_data.name = name_str;
     }

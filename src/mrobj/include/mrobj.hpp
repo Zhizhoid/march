@@ -96,50 +96,93 @@ constexpr uint32_t get_gen(NodeId node_id) {
 
 /* NodeRef and wrappers */
 
+struct SceneRef;
+
 struct NodeRef {
     NodeId node_id;
 
-    NodeRef() = delete;
-    explicit constexpr NodeRef(NodeId node_id) : node_id(node_id) {
-    }
+    constexpr NodeRef();
+    explicit constexpr NodeRef(NodeId node_id);
 
-    constexpr Node *operator->() {
-        return &get_node(node_id);
-    }
+    constexpr Node *operator->();
+    constexpr bool operator==(NodeRef other);
+    constexpr bool operator!=(NodeRef other);
 
-    constexpr NodeRef get_prev_child() {
-        return NodeRef((*this)->prev_child_id);
-    }
-    constexpr NodeRef get_next_child() {
-        return NodeRef((*this)->next_child_id);
-    }
-    constexpr NodeRef get_parent() {
-        return NodeRef((*this)->parent_id);
-    }
+    static constexpr NodeRef null();
+    constexpr bool is_null();
 
-    constexpr bool exists() {
-        return obj::node_exists(node_id);
-    }
-    constexpr void add_child(NodeRef child, NodeRef prev_child) {
-        obj::add_child(node_id, child.node_id, prev_child.node_id);
-    }
-    constexpr void orphan() {
-        obj::remove_child(node_id);
-    }
+    constexpr NodeRef get_prev_child();
+    constexpr NodeRef get_next_child();
+    constexpr SceneRef get_parent();
+
+    /* implies !is_null() */
+    constexpr bool exists();
+
+    constexpr void add_child(NodeRef child, NodeRef prev_child);
+    constexpr void orphan();
 };
 
 struct SceneRef : NodeRef {
-    explicit constexpr SceneRef(NodeRef node) : NodeRef(node.node_id) {
-    }
-    explicit constexpr SceneRef(NodeId node_id) : NodeRef(node_id) {
-    }
+    constexpr SceneRef();
+    explicit constexpr SceneRef(NodeRef node);
+    explicit constexpr SceneRef(NodeId node_id);
 
-    constexpr NodeRef get_first_child() {
-        return NodeRef((*this)->data.scene.first_child_id);
-    }
-    constexpr NodeRef get_last_child() {
-        return NodeRef((*this)->data.scene.last_child_id);
-    }
+    constexpr NodeRef get_first_child();
+    constexpr NodeRef get_last_child();
 };
+
+/* NodeRef implementation */
+
+constexpr NodeRef::NodeRef() : node_id(NODE_ID_NULL) {}
+constexpr NodeRef::NodeRef(NodeId node_id) : node_id(node_id) {}
+
+constexpr Node *NodeRef::operator->() {
+    return &get_node(node_id);
+}
+constexpr bool NodeRef::operator==(NodeRef other) {
+    return node_id == other.node_id;
+}
+constexpr bool NodeRef::operator!=(NodeRef other) {
+    return node_id != other.node_id;
+}
+
+constexpr NodeRef NodeRef::null() {
+    return NodeRef(NODE_ID_NULL);
+}
+constexpr bool NodeRef::is_null() {
+    return node_id == NODE_ID_NULL;
+}
+
+constexpr NodeRef NodeRef::get_prev_child() {
+    return NodeRef((*this)->prev_child_id);
+}
+constexpr NodeRef NodeRef::get_next_child() {
+    return NodeRef((*this)->next_child_id);
+}
+constexpr SceneRef NodeRef::NodeRef::get_parent() {
+    return SceneRef((*this)->parent_id);
+}
+constexpr bool NodeRef::exists() {
+    return obj::node_exists(node_id);
+}
+constexpr void NodeRef::add_child(NodeRef child, NodeRef prev_child) {
+    obj::add_child(node_id, child.node_id, prev_child.node_id);
+}
+constexpr void NodeRef::orphan() {
+    obj::remove_child(node_id);
+}
+
+/* SceneRef implementation */
+
+constexpr SceneRef::SceneRef() : NodeRef() {}
+constexpr SceneRef::SceneRef(NodeRef node) : NodeRef(node.node_id) {}
+constexpr SceneRef::SceneRef(NodeId node_id) : NodeRef(node_id) {}
+
+constexpr NodeRef SceneRef::get_first_child() {
+    return NodeRef((*this)->data.scene.first_child_id);
+}
+constexpr NodeRef SceneRef::get_last_child() {
+    return NodeRef((*this)->data.scene.last_child_id);
+}
 
 } // namespace mr::obj
