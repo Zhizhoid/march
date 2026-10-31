@@ -143,6 +143,8 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
 
     obj::add_child(data->parent_id, node_id, data->prev_child_id);
 
+    data->out_new_node_id = node_id;
+
     MR_LOG_DEBUG("Created node:\n"
                  "node_id = " MR_OBJ_FS_NODE_ID "\n"
                  "type = %s\n",

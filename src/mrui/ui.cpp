@@ -146,6 +146,9 @@ struct ObjectTree {
         }
     }
 
+    /* FIXME: currently deletes are delayed by one frame, maybe could be fixed by first traversing the tree to check for
+     * deleted objects and only then drawing them (for delete shortcut just handle it before drawing and delete right
+     * away) */
     void schedule_node_delete(obj::NodeRef node) {
         node_to_delete = node;
     }
@@ -156,26 +159,31 @@ ObjectTree object_tree;
 static void add_node(obj::NodeType node_type, std::string_view node_name) {
     obj::NodeRef selected_node = object_tree.selected_node;
     obj::SceneRef parent;
+    obj::NodeId prev_child_id;
 
     if (selected_node.is_null()) {
         parent = obj::SceneRef(obj::get_root_node_id());
+        prev_child_id = parent->data.scene.last_child_id;
     } else if (selected_node->type == obj::NodeType::SCENE) {
         parent = obj::SceneRef(selected_node);
+        prev_child_id = parent->data.scene.last_child_id;
     } else {
         /* TODO: maybe use selected_node as prev_child instead? */
         parent = selected_node.get_parent();
+        prev_child_id = selected_node->id;
     }
-
-    obj::NodeId prev_child_id = parent->data.scene.last_child_id;
 
     EventDataNodeCreate evt_data{
         .node_type = node_type,
         .node_name = node_name,
         .parent_id = parent->id,
         .prev_child_id = prev_child_id,
+        .out_new_node_id = obj::NODE_ID_NULL,
     };
 
     dispatch_event(EventType::NODE_CREATE, &evt_data);
+
+    object_tree.selected_node = obj::NodeRef(evt_data.out_new_node_id);
 }
 
 static void show_objects_tab() {

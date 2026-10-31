@@ -40,6 +40,8 @@ struct EventDataNodeCreate {
     std::string_view node_name;
     obj::NodeId parent_id;
     obj::NodeId prev_child_id;
+
+    obj::NodeId out_new_node_id;
 };
 
 struct EventDataNodeDelete {
