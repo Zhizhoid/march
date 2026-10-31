@@ -51,6 +51,7 @@ struct EventDataNodeUpdate {
     obj::NodeId node_id;
     std::string_view name;
     glm::vec3 pos;
+    float op_factor;
 };
 
 } // namespace mr::ui

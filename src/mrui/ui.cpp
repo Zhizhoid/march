@@ -223,10 +223,14 @@ struct ObjectProperties {
 
     std::string node_name_str;
     glm::vec3 node_pos;
+    float node_op_factor;
+
+    bool changed = false;
+    bool selected_node_changed = false;
 
     /* TODO: add padding, other style fixes */
     void show() {
-        bool selected_node_changed = shown_node != object_tree.selected_node;
+        selected_node_changed = shown_node != object_tree.selected_node;
 
         if (selected_node_changed) {
             obj::NodeRef prev_shown_node = shown_node;
@@ -245,10 +249,12 @@ struct ObjectProperties {
             if (shown_node.exists()) {
                 node_name_str = shown_node->name;
                 node_pos = shown_node->pos;
+                node_op_factor = shown_node->op_factor;
             } else {
                 /* reset JIC */
                 node_name_str = "";
                 node_pos = glm::vec3(0, 0, 0);
+                node_op_factor = 0;
             }
         }
 
@@ -257,13 +263,14 @@ struct ObjectProperties {
             return;
         }
 
-        bool changed = false;
+        changed = false;
 
         ImGui::PushID(((void *)(intptr_t)obj::get_gen(shown_node->id)));
 
         show_type();
-        show_name(changed, selected_node_changed);
-        show_pos(changed, selected_node_changed);
+        show_name();
+        show_pos();
+        show_op_factor();
 
         ImGui::PopID();
 
@@ -283,23 +290,36 @@ struct ObjectProperties {
         ImGui::Text(shown_node->type == obj::NodeType::OBJECT ? "Object" : "Scene");
     }
 
-    void show_name(bool &changed, bool selected_node_changed) {
+    void show_name() {
         ImGui::Text("Name:");
         ImGui::SameLine();
         ImGui::InputText("##input_name", &node_name_str);
 
-        /* if item was deactivated by selecting a different node - data was already saved for the prev node */
-        if (ImGui::IsItemDeactivated() && !selected_node_changed) {
+        change_on_deact_if_needed();
+    }
+
+    void show_pos() {
+        ImGui::Text("Position:");
+        ImGui::SameLine();
+        if (ImGui::DragFloat3("##pos", (float *)&node_pos, 0.05, 0, 0, "%.3f", ImGuiSliderFlags_NoRoundToFormat)) {
             changed = true;
+        } else {
+            change_on_deact_if_needed();
         }
     }
 
-    void show_pos(bool &changed, bool selected_node_changed) {
-        ImGui::Text("Position:");
-        ImGui::SameLine();
-        if (ImGui::DragFloat3("##pos", (float *)&node_pos, 0.1, 0, 0, "%.3f", ImGuiSliderFlags_NoRoundToFormat)) {
+    void show_op_factor() {
+        ImGui::Text("Operation smoothness:");
+        if (ImGui::DragFloat("##op_factor", &node_op_factor, 0.01, 0, 1, "%.3f", ImGuiSliderFlags_NoRoundToFormat)) {
             changed = true;
-        } else if (ImGui::IsItemDeactivated() && !selected_node_changed) {
+        } else {
+            change_on_deact_if_needed();
+        }
+    }
+
+    void change_on_deact_if_needed() {
+        /* if item was deactivated by selecting a different node - data was already saved for the prev node */
+        if (ImGui::IsItemDeactivated() && !selected_node_changed) {
             changed = true;
         }
     }
@@ -307,6 +327,7 @@ struct ObjectProperties {
     void fill_upd_event_data(EventDataNodeUpdate &evt_data) {
         evt_data.name = node_name_str;
         evt_data.pos = node_pos;
+        evt_data.op_factor = node_op_factor;
     }
 };
 
