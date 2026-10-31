@@ -465,16 +465,12 @@ static void show_main() {
 void draw_ui() {
     rlImGuiBegin();
 
-    // ImGui::ShowDemoWindow(NULL);
-    // rlImGuiEnd();
-    // return;
-
     /* remove padding for all tables, because they are used for layout */
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(0, 0));
-
     show_main();
-
     ImGui::PopStyleVar();
+
+    // ImGui::ShowDemoWindow(NULL);
 
     rlImGuiEnd();
 }
