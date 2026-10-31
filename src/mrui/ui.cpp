@@ -1,5 +1,7 @@
 #include <mrui.hpp>
 
+#include "ui.hpp"
+
 #include <array>
 #include <cstdint>
 #include <glm/glm.hpp>
@@ -242,6 +244,7 @@ struct ObjectProperties {
 
     std::string node_name_str;
     glm::vec3 node_pos;
+    obj::NodeOperation node_op;
     float node_op_factor;
 
     bool changed = false;
@@ -270,11 +273,13 @@ struct ObjectProperties {
                 node_name_str = shown_node->name;
                 node_pos = shown_node->pos;
                 node_op_factor = shown_node->op_factor;
+                node_op = shown_node->op;
             } else {
                 /* reset JIC */
                 node_name_str = "";
                 node_pos = glm::vec3(0, 0, 0);
                 node_op_factor = 0;
+                node_op = obj::NodeOperation::NONE;
             }
         }
 
@@ -290,6 +295,7 @@ struct ObjectProperties {
         show_type();
         show_name();
         show_pos();
+        show_op();
         show_op_factor();
 
         ImGui::PopID();
@@ -328,7 +334,30 @@ struct ObjectProperties {
         }
     }
 
+    void show_op() {
+        constexpr std::array ops = {
+            std::pair{obj::NodeOperation::UNION, "Union"},
+            std::pair{obj::NodeOperation::INTERSECT, "Intersect"},
+            std::pair{obj::NodeOperation::SUBTRACT, "Subtract"},
+        };
+
+        ImGui::Text("Operation:");
+
+        for (size_t i = 0; i < ops.size(); i++) {
+            const auto &[op, label] = ops[i];
+
+            if (helpers::ToggleButton(label, node_op == op, ImVec2(0, 0), true)) {
+                node_op = op;
+                changed = true;
+            }
+
+            if (i != ops.size() - 1)
+                ImGui::SameLine();
+        }
+    }
+
     void show_op_factor() {
+        /* TODO: maybe reset value on double-click? */
         ImGui::Text("Operation smoothness:");
         if (ImGui::DragFloat("##op_factor", &node_op_factor, 0.01, 0, 1, "%.3f", ImGuiSliderFlags_NoRoundToFormat)) {
             changed = true;
@@ -347,6 +376,7 @@ struct ObjectProperties {
     void fill_upd_event_data(EventDataNodeUpdate &evt_data) {
         evt_data.name = node_name_str;
         evt_data.pos = node_pos;
+        evt_data.op = node_op;
         evt_data.op_factor = node_op_factor;
     }
 };
@@ -405,8 +435,8 @@ static void show_menu_log_level_threshold() {
     };
     // clang-format on
 
-    for (const auto &[level, name] : levels) {
-        if (ImGui::MenuItem(name, NULL, level == state.from.log_level_threshold)) {
+    for (const auto &[level, label] : levels) {
+        if (ImGui::MenuItem(label, NULL, level == state.from.log_level_threshold)) {
             state.from.log_level_threshold = level;
         }
     }

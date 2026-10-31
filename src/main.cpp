@@ -165,6 +165,7 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
     obj::NodeRef node(data->node_id);
     node->name = data->name;
     node->pos = data->pos;
+    node->op = data->op;
     node->op_factor = data->op_factor;
 
     MR_LOG_DEBUG("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);

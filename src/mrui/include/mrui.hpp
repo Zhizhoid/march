@@ -53,6 +53,7 @@ struct EventDataNodeUpdate {
     obj::NodeId node_id;
     std::string_view name;
     glm::vec3 pos;
+    obj::NodeOperation op;
     float op_factor;
 };
 
