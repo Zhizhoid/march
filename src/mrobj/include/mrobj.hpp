@@ -54,8 +54,8 @@ struct NodeData {
 struct Node {
     NodeId id = NODE_ID_NULL;
     /* TODO: maybe change from string to some statically sized storage type (and add max name length) */
-    std::string name;
     NodeType type;
+    std::string name;
     NodeOperation op;
     float op_factor; /* operation smoothing factor */
     glm::vec3 pos;

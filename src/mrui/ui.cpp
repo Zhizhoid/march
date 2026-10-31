@@ -254,18 +254,12 @@ struct ObjectProperties {
 
         bool changed = false;
 
-        show_type();
-
-        ImGui::Text("Name:");
-        ImGui::SameLine();
         ImGui::PushID(((void *)(intptr_t)obj::get_gen(shown_node->id)));
-        ImGui::InputText("##input_name", &name_str);
-        ImGui::PopID();
 
-        /* if item was deactivated by selecting a different node - data was already saved for the prev node */
-        if (ImGui::IsItemDeactivated() && !selected_node_changed) {
-            changed = true;
-        }
+        show_type();
+        show_name(changed, selected_node_changed);
+
+        ImGui::PopID();
 
         if (changed) {
             /* shown must exist, no need to check */
@@ -282,6 +276,17 @@ struct ObjectProperties {
         ImGui::Text("Type:");
         ImGui::SameLine();
         ImGui::Text(shown_node->type == obj::NodeType::OBJECT ? "Object" : "Scene");
+    }
+
+    void show_name(bool &changed, bool selected_node_changed) {
+        ImGui::Text("Name:");
+        ImGui::SameLine();
+        ImGui::InputText("##input_name", &name_str);
+
+        /* if item was deactivated by selecting a different node - data was already saved for the prev node */
+        if (ImGui::IsItemDeactivated() && !selected_node_changed) {
+            changed = true;
+        }
     }
 
     void fill_upd_event_data(EventDataNodeUpdate &evt_data) {

@@ -124,8 +124,8 @@ NodeId create_node(NodeType node_type, std::string_view node_name) {
     Node &node = get_node(node_id);
 
     node.id = node_id;
-    node.name = std::move(name_copy);
     node.type = node_type;
+    node.name = std::move(name_copy);
     node.op = NodeOperation::NONE;
     node.op_factor = 0;
     node.pos = vec3(0, 0, 0);
