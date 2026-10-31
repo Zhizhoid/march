@@ -59,6 +59,7 @@ struct ObjectTree {
 
     void show() {
         show_scene_children(obj::get_root_node_id());
+        register_shortcuts();
 
         if (node_id_to_delete != obj::NODE_ID_NULL) {
             if (selected_node_id == node_id_to_delete) {
@@ -76,6 +77,14 @@ struct ObjectTree {
     }
 
   private:
+    void register_shortcuts() {
+        /* TODO: maybe this shortcut should be on the main window and not ImGuiInputFlags_RouteGlobal */
+        if (ImGui::Shortcut(ImGuiKey_Delete, ImGuiInputFlags_RouteGlobal)) {
+            if (selected_node_id != obj::NODE_ID_NULL)
+                schedule_node_delete(selected_node_id);
+        }
+    }
+
     void show_scene_children(obj::NodeId node_id) {
         obj::Node &node = obj::get_node(node_id);
         obj::NodeId child_id = node.data.scene.first_child_id;
@@ -110,8 +119,7 @@ struct ObjectTree {
         /* TODO: style buttons */
         if (ImGui::BeginPopupContextItem()) {
             if (ImGui::MenuItem("Delete")) {
-                /* cannot delete right away to not mess with tree while traversing it */
-                node_id_to_delete = node_id;
+                schedule_node_delete(node_id);
             }
 
             if (ImGui::MenuItem("Close")) {
@@ -129,6 +137,11 @@ struct ObjectTree {
             show_scene_children(node_id);
             ImGui::TreePop();
         }
+    }
+
+    void schedule_node_delete(obj::NodeId node_id) {
+        /* cannot delete right away to not mess with tree while traversing it */
+        node_id_to_delete = node_id;
     }
 };
 
