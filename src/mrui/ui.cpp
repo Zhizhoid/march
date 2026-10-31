@@ -58,7 +58,7 @@ struct ObjectTree {
     obj::NodeId node_id_to_delete = obj::NODE_ID_NULL;
 
     void show() {
-        show_scene_children(obj::get_root_node_id());
+        show_scene_children(obj::NodeRef(obj::get_root_node_id()));
         register_shortcuts();
 
         if (node_id_to_delete != obj::NODE_ID_NULL) {
@@ -85,41 +85,39 @@ struct ObjectTree {
         }
     }
 
-    void show_scene_children(obj::NodeId node_id) {
-        obj::Node &node = obj::get_node(node_id);
-        obj::NodeId child_id = node.data.scene.first_child_id;
+    void show_scene_children(obj::NodeRef node) {
+        obj::NodeId child_id = node->data.scene.first_child_id;
 
+        /* TODO: maybe NodeRef should be extended to make these kinds of things cleaner? */
         while (child_id != obj::NODE_ID_NULL) {
-            show_node(child_id);
+            show_node(obj::NodeRef(child_id));
             child_id = obj::get_node(child_id).next_child_id;
         }
     }
 
     /* TODO: do something to make scenes easier to distinguish from nodes in the tree (e.g. bold name) */
-    void show_node(obj::NodeId node_id) {
+    void show_node(obj::NodeRef node) {
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow |
                                    ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanFullWidth |
                                    ImGuiTreeNodeFlags_DrawLinesToNodes;
 
-        obj::Node &node = obj::get_node(node_id);
-
-        if (node_id == selected_node_id) {
+        if (node->id == selected_node_id) {
             flags |= ImGuiTreeNodeFlags_Selected;
         }
 
-        ImGui::SetNextItemStorageID((ImGuiID)obj::get_gen(node_id));
+        ImGui::SetNextItemStorageID((ImGuiID)obj::get_gen(node->id));
 
-        if (node.type == obj::NodeType::OBJECT) {
+        if (node->type == obj::NodeType::OBJECT) {
             flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_Bullet;
         }
 
-        bool is_open_scene = ImGui::TreeNodeEx((void *)(intptr_t)node_id, flags, "%s", node.name.c_str()) &&
-                             node.type == obj::NodeType::SCENE;
+        bool is_open_scene = ImGui::TreeNodeEx((void *)(intptr_t)node->id, flags, "%s", node->name.c_str()) &&
+                             node->type == obj::NodeType::SCENE;
 
         /* TODO: style buttons */
         if (ImGui::BeginPopupContextItem()) {
             if (ImGui::MenuItem("Delete")) {
-                schedule_node_delete(node_id);
+                schedule_node_delete(node->id);
             }
 
             if (ImGui::MenuItem("Close")) {
@@ -130,11 +128,11 @@ struct ObjectTree {
         }
 
         if (ImGui::IsItemFocused()) {
-            selected_node_id = node_id;
+            selected_node_id = node->id;
         }
 
         if (is_open_scene) {
-            show_scene_children(node_id);
+            show_scene_children(node);
             ImGui::TreePop();
         }
     }
@@ -157,6 +155,7 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
     } else if (obj::get_node(selected_node_id).type == obj::NodeType::SCENE) {
         parent_id = object_tree.selected_node_id;
     } else {
+        /* TODO: maybe use  selected_node_id as prev_child_id instead? */
         parent_id = obj::get_node(selected_node_id).parent_id;
     }
 
@@ -246,8 +245,8 @@ struct ObjectProperties {
             }
 
             if (shown_node_id != obj::NODE_ID_NULL) {
-                obj::Node &selected_node = obj::get_node(shown_node_id);
-                name_str = selected_node.name;
+                obj::NodeRef selected_node(shown_node_id);
+                name_str = selected_node->name;
             } else {
                 /* reset JIC */
                 name_str = "";
@@ -259,12 +258,12 @@ struct ObjectProperties {
             return;
         }
 
-        obj::Node &node = obj::get_node(shown_node_id);
+        obj::NodeRef node(shown_node_id);
         bool changed = false;
 
         ImGui::Text("Type:");
         ImGui::SameLine();
-        ImGui::Text(node.type == obj::NodeType::OBJECT ? "Object" : "Scene");
+        ImGui::Text(node->type == obj::NodeType::OBJECT ? "Object" : "Scene");
 
         ImGui::Text("Name:");
         ImGui::SameLine();

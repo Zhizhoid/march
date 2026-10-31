@@ -44,18 +44,16 @@ static uint32_t match_op(NodeOperation operation) {
     }
 }
 
-static Status write_node(NodeId node_id, CompCtx &ctx) {
-    Node &node = get_node(node_id);
-
+static Status write_node(NodeRef node, CompCtx &ctx) {
     ObjectData obj = {};
 
-    obj.op = match_op(node.op);
-    obj.op_factor = node.op_factor;
-    obj.pos = vec4(node.pos, 0);
+    obj.op = match_op(node->op);
+    obj.op_factor = node->op_factor;
+    obj.pos = vec4(node->pos, 0);
 
-    if (node.type == NodeType::OBJECT) {
+    if (node->type == NodeType::OBJECT) {
         obj.type = MR_OBJECT_TYPE_SPHERE; /* FIXME: placeholder */
-        obj.attr0 = node.data.object.attr0;
+        obj.attr0 = node->data.object.attr0;
         return write_obj(obj, ctx);
     }
 
@@ -70,10 +68,10 @@ static Status write_node(NodeId node_id, CompCtx &ctx) {
     if (write_obj(obj, ctx) != Status::OK)
         return Status::ERROR;
 
-    NodeId child_id = node.data.scene.first_child_id;
+    NodeId child_id = node->data.scene.first_child_id;
 
     while (child_id != NODE_ID_NULL) {
-        if (write_node(child_id, ctx) != Status::OK)
+        if (write_node(NodeRef(child_id), ctx) != Status::OK)
             return Status::ERROR;
         child_id = get_node(child_id).next_child_id;
     }
@@ -97,13 +95,13 @@ Status compile(ObjectData *dst, size_t dst_size, size_t &obj_cnt, std::string &e
         .error = error,
     };
 
-    Node &root = get_node(get_root_node_id());
+    NodeRef root(get_root_node_id());
 
     /* root node is always of type scene */
-    NodeId child_id = root.data.scene.first_child_id;
+    NodeId child_id = root->data.scene.first_child_id;
 
     while (child_id != NODE_ID_NULL) {
-        if (write_node(child_id, ctx) != Status::OK) {
+        if (write_node(NodeRef(child_id), ctx) != Status::OK) {
             obj_cnt = 0;
             return Status::ERROR;
         }

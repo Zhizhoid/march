@@ -140,19 +140,20 @@ static float test_rand_float(float min, float max) {
 
 static void handle_node_create(ui::EventDataNodeCreate *data) {
     obj::NodeId node_id = obj::create_node(data->node_type, data->node_name);
-    obj::get_node(node_id).op = obj::NodeOperation::UNION; /* union by default */
-    obj::get_node(node_id).pos = vec3(                     //
-        test_rand_float(-5, 5),                            //
-        test_rand_float(-3, 3),                            //
-        test_rand_float(-20, -15)                          //
-    );                                                     /* FIXME: placeholder */
+    obj::NodeRef node(node_id);
+    node->op = obj::NodeOperation::UNION; /* union by default */
+    node->pos = vec3(                     //
+        test_rand_float(-5, 5),           //
+        test_rand_float(-3, 3),           //
+        test_rand_float(-20, -15)         //
+    );                                    /* FIXME: placeholder */
 
     if (data->node_type == obj::NodeType::OBJECT) {
-        obj::get_node(node_id).data.object.attr0.x = test_rand_float(2, 3); /* FIXME: placeholder */
+        node->data.object.attr0.x = test_rand_float(2, 3); /* FIXME: placeholder */
     }
 
-    vec3 pos = mr::obj::get_node(node_id).pos;
-    MR_LOG_INFO("TEST: %f, %f, %f | %f", pos.x, pos.y, pos.z, obj::get_node(node_id).data.object.attr0.x);
+    vec3 pos = node->pos;
+    MR_LOG_INFO("TEST: %f, %f, %f | %f", pos.x, pos.y, pos.z, node->data.object.attr0.x);
 
     obj::add_child(data->parent_id, node_id, data->prev_child_id);
 }
@@ -166,8 +167,8 @@ static void handle_node_delete(ui::EventDataNodeDelete *data) {
 static void handle_node_update(ui::EventDataNodeUpdate *data) {
     assert(obj::node_exists(data->node_id));
 
-    obj::Node &node = obj::get_node(data->node_id);
-    node.name = data->name;
+    obj::NodeRef node(data->node_id);
+    node->name = data->name;
 }
 
 static void event_handler_cb(ui::EventType type, void *data) {

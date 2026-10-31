@@ -33,7 +33,7 @@ enum class NodeOperation {
     SUBTRACT,
 };
 
-struct Node;
+struct NodeRef;
 
 struct NodeDataScene {
     NodeId first_child_id;
@@ -93,5 +93,33 @@ void clear_root_scene();
 constexpr uint32_t get_gen(NodeId node_id) {
     return (uint32_t)(node_id >> 32);
 }
+
+/* NodeRef and wrappers */
+
+struct NodeRef {
+    NodeId node_id;
+
+    NodeRef() = delete;
+    explicit constexpr NodeRef(NodeId node_id) : node_id(node_id) {
+    }
+
+    constexpr Node *operator->() {
+        return &get_node(node_id);
+    }
+
+    /* wrappers */
+
+    constexpr NodeRef get_prev_child() {
+        return NodeRef((*this)->prev_child_id);
+    }
+    constexpr NodeRef get_next_child() {
+        return NodeRef((*this)->next_child_id);
+    }
+    constexpr NodeRef get_parent() {
+        return NodeRef((*this)->parent_id);
+    }
+};
+
+NodeRef get_root_node_ref();
 
 } // namespace mr::obj

@@ -84,6 +84,7 @@ static constexpr uint32_t get_pool_idx(NodeId node_id) {
     return (uint32_t)(node_id & NODE_ID_MASK_POOL_IDX);
 }
 
+/* reference may be invalidated, prefer to use NodeRef */
 Node &get_node(NodeId node_id) {
     return pool.slots[get_pool_idx(node_id)].node;
 }
