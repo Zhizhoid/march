@@ -56,11 +56,20 @@ void deinit() {
 struct ObjectTree {
     /* TODO: add multi-selection */
     obj::NodeRef selected_node = obj::NodeRef::null();
+
+  private:
     obj::NodeRef node_to_delete = obj::NodeRef::null();
 
+  public:
     void show() {
         show_scene_children(obj::SceneRef(obj::get_root_node_id()));
-        register_shortcuts();
+
+        /* clicked outside of any node */
+        if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            selected_node = obj::NodeRef::null();
+        }
+
+        handle_shortcuts();
 
         if (!node_to_delete.is_null()) {
             if (selected_node == node_to_delete) {
@@ -78,11 +87,13 @@ struct ObjectTree {
     }
 
   private:
-    void register_shortcuts() {
+    void handle_shortcuts() {
         /* TODO: maybe this shortcut should be on the main window and not ImGuiInputFlags_RouteGlobal */
         if (ImGui::Shortcut(ImGuiKey_Delete, ImGuiInputFlags_RouteGlobal)) {
-            if (!selected_node.is_null())
+            if (!selected_node.is_null()) {
+                /* could delete right away but schedule for consistency with delete via button */
                 schedule_node_delete(selected_node);
+            }
         }
     }
 
@@ -114,6 +125,7 @@ struct ObjectTree {
         /* TODO: style buttons */
         if (ImGui::BeginPopupContextItem()) {
             if (ImGui::MenuItem("Delete")) {
+                /* cannot delete right away to not mess with tree while traversing it */
                 schedule_node_delete(node);
             }
 
@@ -124,7 +136,7 @@ struct ObjectTree {
             ImGui::EndPopup();
         }
 
-        if (ImGui::IsItemFocused()) {
+        if (ImGui::IsItemClicked()) {
             selected_node = node;
         }
 
@@ -135,7 +147,6 @@ struct ObjectTree {
     }
 
     void schedule_node_delete(obj::NodeRef node) {
-        /* cannot delete right away to not mess with tree while traversing it */
         node_to_delete = node;
     }
 };
@@ -167,7 +178,6 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
     dispatch_event(EventType::NODE_CREATE, &evt_data);
 }
 
-/* TODO: add removing selection when clicked outside of the nodes */
 static void show_objects_tab() {
     /* TODO: show icons instead of labels and show action names in via ImGui::SetItemTooltip */
     /* TODO: add padding, center buttons, other style fixes */
@@ -219,6 +229,7 @@ static void show_viewport() {
 }
 
 struct ObjectProperties {
+  private:
     obj::NodeRef shown_node = obj::NodeRef::null();
 
     std::string node_name_str;
@@ -228,6 +239,7 @@ struct ObjectProperties {
     bool changed = false;
     bool selected_node_changed = false;
 
+  public:
     /* TODO: add padding, other style fixes */
     void show() {
         selected_node_changed = shown_node != object_tree.selected_node;
