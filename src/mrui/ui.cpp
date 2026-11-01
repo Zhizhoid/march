@@ -164,6 +164,7 @@ struct ObjectTree {
 
 ObjectTree object_tree;
 
+/* TODO: don't let adding more nodes than MR_MAX_OBJECTS, also display the current node count */
 static void add_node(obj::NodeType node_type, std::string_view node_name) {
     obj::NodeRef selected_node = object_tree.selected_node;
     obj::SceneRef parent;
