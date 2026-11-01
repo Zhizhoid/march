@@ -225,6 +225,7 @@ static void show_objects_tab() {
 /* TODO: add configuring camera FOV */
 /* TODO: maybe add setting camera parameters directly (as numbers) */
 /* TODO: add rotating camera and changing orbit_radius by using mouse on the main part of viewport */
+/* TODO: maybe fix gimbal lock in the ViewManipulate */
 struct Viewport {
   private:
     float orbit_radius = VIEWPORT_INITIAL_ORBIT_RADIUS;
