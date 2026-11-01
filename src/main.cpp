@@ -78,6 +78,7 @@ static std::string resolve_resource_path(std::string_view resource_path) {
 Shader shader;
 int u_object_count_loc;
 int u_resolution_loc;
+int u_camera_view_inv_loc;
 int u_bg_color_loc;
 unsigned int ssbo_objects;
 RenderTexture2D texture_viewport = {}; /* let texture_viewport.id be 0 initially */
@@ -110,13 +111,24 @@ static void update_viewport_resolution(int w, int h) {
     texture_viewport = LoadRenderTexture(w, h);
 
     vec2 resolution = vec2(w, h);
-    /* TODO: maybe this should be set in one place together with ssbo */
     SetShaderValue(shader, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
 }
 
-static RenderTexture2D *get_viewport_texture_cb(int viewport_width, int viewport_height) {
+static Matrix mat4_to_raylib_matrix(const mat4 &m) {
+    mat4 m_tr = glm::transpose(m);
+    return *(Matrix *)&m_tr;
+}
+
+static void set_camera(const mat4 &view) {
+    mat4 view_inv = glm::inverse(view);
+    Matrix m = mat4_to_raylib_matrix(view_inv);
+    SetShaderValueMatrix(shader, u_camera_view_inv_loc, m);
+}
+
+static void handle_viewport_render(ui::EventDataViewportRender *data) {
     flush_objects();
-    update_viewport_resolution(viewport_width, viewport_height);
+    update_viewport_resolution(data->viewport_width, data->viewport_height);
+    set_camera(data->camera_view);
 
     BeginTextureMode(texture_viewport);
 
@@ -128,7 +140,7 @@ static RenderTexture2D *get_viewport_texture_cb(int viewport_width, int viewport
 
     EndTextureMode();
 
-    return &texture_viewport;
+    data->out_viewport_texture = &texture_viewport;
 }
 
 static void handle_node_create(ui::EventDataNodeCreate *data) {
@@ -182,6 +194,9 @@ static void event_handler_cb(ui::EventType type, void *data) {
     case ui::EventType::NODE_UPDATE:
         handle_node_update((ui::EventDataNodeUpdate *)data);
         break;
+    case ui::EventType::VIEWPORT_RENDER:
+        handle_viewport_render((ui::EventDataViewportRender *)data);
+        break;
 
     default:
         MR_LOG_ERROR("Unknown event type: %d", (int)type);
@@ -205,8 +220,9 @@ int main() {
 
     shader = LoadShader(NULL, resolve_resource_path("res/shaders/raymarch.glsl").data());
 
-    u_resolution_loc = GetShaderLocation(shader, "u_resolution");
     u_object_count_loc = GetShaderLocation(shader, "u_object_count");
+    u_resolution_loc = GetShaderLocation(shader, "u_resolution");
+    u_camera_view_inv_loc = GetShaderLocation(shader, "u_camera_view_inv");
     u_bg_color_loc = GetShaderLocation(shader, "u_bg_color");
 
     ssbo_objects = rlLoadShaderBuffer(sizeof(objects), objects, RL_DYNAMIC_DRAW);
@@ -214,7 +230,6 @@ int main() {
     vec4 bg_color = vec4(0.125, 0.125, 0.175, 1);
     SetShaderValue(shader, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
 
-    ui::get_state()->to.get_viewport_texture_cb = get_viewport_texture_cb;
     ui::get_state()->to.event_handler_cb = event_handler_cb;
 
     while (!WindowShouldClose()) {

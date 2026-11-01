@@ -43,6 +43,7 @@ out vec4 out_color;
 
 uniform int u_object_count;
 uniform vec2 u_resolution;
+uniform mat4 u_camera_view_inv;
 uniform vec4 u_bg_color;
 
 layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly buffer ssbo_objects {
@@ -225,8 +226,12 @@ void main() {
 
     vec2 uv_centered = uv - (u_resolution / u_resolution.y) * 0.5;
 
-    vec3 eye_pos = vec3(0.0, 0.0, 0.0);
-    vec3 ray_dir = normalize(vec3(uv_centered, -1.0));
+    vec3 eye_pos = (u_camera_view_inv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+
+    /* TODO: add FOV */
+
+    /* prevent moving ray_dir by setting w to 0 */
+    vec3 ray_dir = normalize((u_camera_view_inv * vec4(uv_centered, -1.0, 0.0)).xyz);
 
     bool hit;
     float depth = march_ray(eye_pos, ray_dir, hit);

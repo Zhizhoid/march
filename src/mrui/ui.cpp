@@ -2,9 +2,9 @@
 
 #include "ui.hpp"
 
+#include <ImGuizmo.h>
 #include <array>
 #include <cstdint>
-#include <glm/glm.hpp>
 #include <imgui.h>
 #include <imgui_stdlib.h>
 #include <mrlogs.hpp>
@@ -12,16 +12,22 @@
 #include <rlImGui.h>
 #include <utility>
 
+#include <glm/ext/matrix_clip_space.hpp>
+#include <glm/ext/matrix_float4x4.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/glm.hpp>
+
 /* TODO: maybe add selectable color theme */
 /* TODO: use different font */
 /* TODO: customize styles */
 /* TODO: add shortcuts to various actions */
 namespace mr::ui {
 
+constexpr float VIEWPORT_INITIAL_ORBIT_RADIUS = 20.0f;
+
 EditorState state;
 
 static void init_state() {
-    state.to.get_viewport_texture_cb = NULL;
     state.to.event_handler_cb = NULL;
 
     state.from.open = true;
@@ -216,26 +222,79 @@ static void show_objects_tab() {
     ImGui::EndChild();
 }
 
+/* TODO: add configuring camera FOV */
+/* TODO: maybe add setting camera parameters directly (as numbers) */
+/* TODO: add rotating camera and changing orbit_radius by using mouse on the main part of viewport */
+struct Viewport {
+  private:
+    float orbit_radius = VIEWPORT_INITIAL_ORBIT_RADIUS;
+    glm::mat4 view = glm::mat4(           //
+        glm::vec4(1, 0, 0, 0),            //
+        glm::vec4(0, 1, 0, 0),            //
+        glm::vec4(0, 0, 1, 0),            //
+        glm::vec4(0, 0, -orbit_radius, 1) //
+    );
+
+    /* FIXME: placeholder projection matrix, should be changed (and update on resolution change) when other gizmos are
+     * added */
+    glm::mat4 proj = glm::perspective(45.0f, 1.0f, 0.1f, 1000.0f);
+
+  public:
+    void show() {
+        show_render_texture();
+
+        /* FIXME: there is a 1 frame lag between getting info from ViewManipulate and rendering with that info */
+        show_view_guizmo();
+    }
+
+  private:
+    void show_render_texture() {
+        /* TODO: maybe should be multiplied by some dpi factor */
+        ImVec2 viewport_resolution = ImGui::GetWindowSize();
+
+        EventDataViewportRender evt_data{
+            .viewport_width = (int)viewport_resolution.x,
+            .viewport_height = (int)viewport_resolution.y,
+
+            .camera_view = view,
+
+            .out_viewport_texture = NULL,
+        };
+
+        dispatch_event(EventType::VIEWPORT_RENDER, &evt_data);
+
+        RenderTexture2D *viewport_texture = evt_data.out_viewport_texture;
+
+        if (viewport_texture != NULL) {
+            /* TODO: maybe fit differently, so that there is no empth space */
+            rlImGuiImageRenderTextureFit(viewport_texture, true);
+        } else {
+            ImGui::Text("Viewport texture is not available");
+        }
+    }
+
+    void show_view_guizmo() {
+        ImVec2 window_pos = ImGui::GetWindowPos();
+        ImVec2 window_size = ImGui::GetWindowSize();
+
+        ImGuizmo::SetDrawlist();
+        ImGuizmo::SetRect(window_pos.x, window_pos.y, window_size.x, window_size.y);
+
+        ImVec2 guizmo_size(150, 150);
+        ImVec2 guizmo_pos(window_pos.x + window_size.x - guizmo_size.x, window_pos.y);
+        ImColor guizmo_bg_color = ImColor(0, 0, 0, 1);
+
+        glm::mat4 model_dummy = glm::identity<glm::mat4>();
+
+        ImGuizmo::ViewManipulate((float *)&view, (float *)&proj, ImGuizmo::ROTATE, ImGuizmo::WORLD,
+                                 (float *)&model_dummy, orbit_radius, guizmo_pos, guizmo_size, guizmo_bg_color);
+    }
+};
+
+Viewport viewport;
+
 static void show_viewport() {
-    /* TODO: maybe should be multiplied by some dpi factor */
-    ImVec2 viewport_resolution = ImGui::GetWindowSize();
-    int viewport_width = (int)viewport_resolution.x;
-    int viewport_height = (int)viewport_resolution.y;
-
-    RenderTexture2D *viewport_texture = NULL;
-
-    if (state.to.get_viewport_texture_cb != NULL) {
-        viewport_texture = state.to.get_viewport_texture_cb(viewport_width, viewport_height);
-    } else {
-        MR_LOG_ERROR("get_viewport_texture_cb is not set!");
-    }
-
-    if (viewport_texture != NULL) {
-        /* TODO: maybe fit differently, so that there is no empth space */
-        rlImGuiImageRenderTextureFit(viewport_texture, true);
-    } else {
-        ImGui::Text("Viewport texture is not available");
-    }
+    viewport.show();
 }
 
 struct ObjectProperties {
@@ -498,6 +557,8 @@ static void show_main() {
 
 void draw_ui() {
     rlImGuiBegin();
+
+    ImGuizmo::BeginFrame();
 
     /* remove padding for all tables, because they are used for layout */
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(0, 0));

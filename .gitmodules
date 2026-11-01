@@ -10,3 +10,6 @@
 [submodule "deps/rlImGui"]
 	path = deps/rlImGui
 	url = https://github.com/raylib-extras/rlImGui.git
+[submodule "deps/ImGuizmo"]
+	path = deps/ImGuizmo
+	url = https://github.com/CedricGuillemet/ImGuizmo.git

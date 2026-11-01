@@ -11,7 +11,6 @@ enum class EventType;
 
 struct EditorState {
     struct {
-        RenderTexture2D *(*get_viewport_texture_cb)(int viewport_width, int viewport_height);
         void (*event_handler_cb)(EventType type, void *data);
     } to;
 
@@ -33,6 +32,7 @@ enum class EventType {
     NODE_CREATE,
     NODE_DELETE,
     NODE_UPDATE,
+    VIEWPORT_RENDER,
 };
 
 struct EventDataNodeCreate {
@@ -55,6 +55,15 @@ struct EventDataNodeUpdate {
     glm::vec3 pos;
     obj::NodeOperation op;
     float op_factor;
+};
+
+struct EventDataViewportRender {
+    int viewport_width;
+    int viewport_height;
+
+    glm::mat4 camera_view;
+
+    RenderTexture2D *out_viewport_texture;
 };
 
 } // namespace mr::ui
