@@ -19,7 +19,7 @@ namespace mr::obj {
 using NodeId = uint64_t;
 inline constexpr NodeId NODE_ID_NULL = std::numeric_limits<NodeId>::max();
 
-#define MR_OBJ_FS_NODE_ID "%" PRIu64
+#define MR_OBJ_FS_NODE_ID "0x%" PRIx64
 
 enum class NodeType {
     SCENE = 0,
