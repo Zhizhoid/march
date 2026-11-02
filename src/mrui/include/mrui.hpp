@@ -49,8 +49,17 @@ struct EventDataNodeDelete {
 };
 
 struct EventDataNodeUpdate {
-    /* TODO: maybe add flags for partial update */
+    // clang-format off
+    static constexpr uint64_t FLAG_NAME         = 0x00000001;
+    static constexpr uint64_t FLAG_POS          = 0x00000002;
+    static constexpr uint64_t FLAG_OP           = 0x00000004;
+    static constexpr uint64_t FLAG_OP_FACTOR    = 0x00000008;
+    static constexpr uint64_t FLAGS_ALL         = (uint64_t)-1;
+    // clang-format on
+
     obj::NodeId node_id;
+    uint64_t upd_flags;
+
     std::string_view name;
     glm::vec3 pos;
     obj::NodeOperation op;
@@ -62,6 +71,7 @@ struct EventDataViewportRender {
     int viewport_height;
 
     glm::mat4 camera_view;
+    float camera_fovy;
 
     RenderTexture2D *out_viewport_texture;
 };

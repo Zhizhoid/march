@@ -79,6 +79,7 @@ Shader shader;
 int u_object_count_loc;
 int u_resolution_loc;
 int u_camera_view_inv_loc;
+int u_camera_fovy_loc;
 int u_bg_color_loc;
 unsigned int ssbo_objects;
 RenderTexture2D texture_viewport = {}; /* let texture_viewport.id be 0 initially */
@@ -119,16 +120,17 @@ static Matrix mat4_to_raylib_matrix(const mat4 &m) {
     return *(Matrix *)&m_tr;
 }
 
-static void set_camera(const mat4 &view) {
+static void set_camera(const mat4 &view, float fovy) {
     mat4 view_inv = glm::inverse(view);
     Matrix m = mat4_to_raylib_matrix(view_inv);
     SetShaderValueMatrix(shader, u_camera_view_inv_loc, m);
+    SetShaderValue(shader, u_camera_fovy_loc, &fovy, SHADER_UNIFORM_FLOAT);
 }
 
 static void handle_viewport_render(ui::EventDataViewportRender *data) {
     flush_objects();
     update_viewport_resolution(data->viewport_width, data->viewport_height);
-    set_camera(data->camera_view);
+    set_camera(data->camera_view, data->camera_fovy);
 
     BeginTextureMode(texture_viewport);
 
@@ -175,10 +177,15 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
     assert(obj::node_exists(data->node_id));
 
     obj::NodeRef node(data->node_id);
-    node->name = data->name;
-    node->pos = data->pos;
-    node->op = data->op;
-    node->op_factor = data->op_factor;
+
+    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_NAME)
+        node->name = data->name;
+    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_POS)
+        node->pos = data->pos;
+    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_OP)
+        node->op = data->op;
+    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_OP_FACTOR)
+        node->op_factor = data->op_factor;
 
     MR_LOG_DEBUG("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
 }
@@ -223,6 +230,7 @@ int main() {
     u_object_count_loc = GetShaderLocation(shader, "u_object_count");
     u_resolution_loc = GetShaderLocation(shader, "u_resolution");
     u_camera_view_inv_loc = GetShaderLocation(shader, "u_camera_view_inv");
+    u_camera_fovy_loc = GetShaderLocation(shader, "u_camera_fovy");
     u_bg_color_loc = GetShaderLocation(shader, "u_bg_color");
 
     ssbo_objects = rlLoadShaderBuffer(sizeof(objects), objects, RL_DYNAMIC_DRAW);

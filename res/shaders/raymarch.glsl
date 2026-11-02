@@ -44,6 +44,7 @@ out vec4 out_color;
 uniform int u_object_count;
 uniform vec2 u_resolution;
 uniform mat4 u_camera_view_inv;
+uniform float u_camera_fovy; /* vertical camera FOV */
 uniform vec4 u_bg_color;
 
 layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly buffer ssbo_objects {
@@ -224,14 +225,16 @@ vec4 get_err_color(vec2 uv_centered) {
 void main() {
     vec2 uv = gl_FragCoord.xy / u_resolution.y;
 
-    vec2 uv_centered = uv - (u_resolution / u_resolution.y) * 0.5;
+    /* y from -1 to 1 */
+    vec2 uv_centered = uv * 2 - (u_resolution / u_resolution.y);
 
     vec3 eye_pos = (u_camera_view_inv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-
-    /* TODO: add FOV */
-
+    /* non-normalized ray vector in camera-local coords */
+    vec3 ray_vec_local = vec3(uv_centered * tan(u_camera_fovy / 2.0), -1.0);
     /* prevent moving ray_dir by setting w to 0 */
-    vec3 ray_dir = normalize((u_camera_view_inv * vec4(uv_centered, -1.0, 0.0)).xyz);
+    vec3 ray_dir = normalize((u_camera_view_inv * vec4(ray_vec_local, 0.0)).xyz);
+
+    /* TODO: maybe mimic near plane and sync MARCHING_END plane with gizmos far plane */
 
     bool hit;
     float depth = march_ray(eye_pos, ray_dir, hit);

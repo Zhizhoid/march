@@ -16,6 +16,7 @@
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/glm.hpp>
+#include <glm/trigonometric.hpp>
 
 /* TODO: maybe add selectable color theme */
 /* TODO: use different font */
@@ -223,7 +224,7 @@ static void show_objects_tab() {
     ImGui::EndChild();
 }
 
-/* TODO: add configuring camera FOV */
+/* TODO: add toggling orthgonal/perspective */
 /* TODO: maybe add setting camera parameters directly (as numbers) */
 /* TODO: add rotating camera and changing orbit_radius by using mouse on the main part of viewport */
 /* TODO: maybe fix gimbal lock in the ViewManipulate */
@@ -237,28 +238,41 @@ struct Viewport {
         glm::vec4(0, 0, -orbit_radius, 1) //
     );
 
-    /* FIXME: placeholder projection matrix, should be changed (and update on resolution change) when other gizmos are
-     * added */
-    glm::mat4 proj = glm::perspective(45.0f, 1.0f, 0.1f, 1000.0f);
+    glm::vec2 viewport_resolution;
+    float camera_fovy = glm::radians(45.0f); /* TODO: make configurable */
+    float camera_z_near = 0.1f;              /* TODO: make configurable */
+    float camera_z_far = 1000.0f;            /* TODO: make configurable */
+    glm::mat4 proj;
 
   public:
-    void show() {
-        show_render_texture();
+    /* if node was changed (pos, rot or scale) this frame by the viewport, */
+    /* stores a reference to it, otherwise equals NodeRef::null() */
+    obj::NodeRef manipulated_node = obj::NodeRef::null();
 
-        /* FIXME: there is a 1 frame lag between getting info from ViewManipulate and rendering with that info */
-        show_view_guizmo();
+    void show() {
+        update_rendering_params();
+        show_render_texture();
+        show_guizmos();
     }
 
   private:
-    void show_render_texture() {
+    void update_rendering_params() {
         /* TODO: maybe should be multiplied by some dpi factor */
-        ImVec2 viewport_resolution = ImGui::GetWindowSize();
+        ImVec2 im_view_res = ImGui::GetWindowSize();
+        viewport_resolution.x = im_view_res.x;
+        viewport_resolution.y = im_view_res.y;
 
+        float aspect = viewport_resolution.x / viewport_resolution.y;
+        proj = glm::perspective(camera_fovy, aspect, camera_z_near, camera_z_far);
+    }
+
+    void show_render_texture() {
         EventDataViewportRender evt_data{
             .viewport_width = (int)viewport_resolution.x,
             .viewport_height = (int)viewport_resolution.y,
 
             .camera_view = view,
+            .camera_fovy = camera_fovy,
 
             .out_viewport_texture = NULL,
         };
@@ -275,13 +289,61 @@ struct Viewport {
         }
     }
 
-    void show_view_guizmo() {
+    void show_guizmos() {
         ImVec2 window_pos = ImGui::GetWindowPos();
         ImVec2 window_size = ImGui::GetWindowSize();
 
         ImGuizmo::SetDrawlist();
         ImGuizmo::SetRect(window_pos.x, window_pos.y, window_size.x, window_size.y);
 
+        show_node_manipulate_guizmo();
+        show_view_guizmo(window_pos, window_size);
+    }
+
+    glm::mat4 get_node_matrix(obj::NodeRef node) {
+        const float *ppos = (float *)&node->pos;
+        float dummy_rot[3] = {0, 0, 0};   /* FIXME: placeholder, replace when rotation is added */
+        float dummy_scale[3] = {1, 1, 1}; /* FIXME: placeholder, replace when scaling is added */
+
+        glm::mat4 m;
+        ImGuizmo::RecomposeMatrixFromComponents(ppos, dummy_rot, dummy_scale, (float *)&m);
+        return m;
+    }
+
+    void set_node_matrix(obj::NodeRef node, const glm::mat4 &m) {
+        glm::vec3 pos;
+        float dummy_rot[3];   /* FIXME: placeholder, replace when rotation is added */
+        float dummy_scale[3]; /* FIXME: placeholder, replace when scaling is added */
+
+        ImGuizmo::DecomposeMatrixToComponents((float *)&m, (float *)&pos, dummy_rot, dummy_scale);
+
+        /* TODO: when added, also update rotation and scaling */
+        EventDataNodeUpdate evt_data;
+        evt_data.node_id = node->id;
+        evt_data.upd_flags = EventDataNodeUpdate::FLAG_POS;
+        evt_data.pos = pos;
+        dispatch_event(EventType::NODE_UPDATE, &evt_data);
+    }
+
+    void show_node_manipulate_guizmo() {
+        manipulated_node = obj::NodeRef::null();
+
+        obj::NodeRef node = object_tree.selected_node;
+
+        if (!node.exists())
+            return;
+
+        ImGuizmo::OPERATION operation = ImGuizmo::TRANSLATE; /* FIXME: placeholder, add rotation and scale too, make mode selectable */
+        glm::mat4 m = get_node_matrix(node);
+
+        /* TODO: add snapping */
+        if (ImGuizmo::Manipulate((float *)&view, (float *)&proj, operation, ImGuizmo::WORLD, (float *)&m)) {
+            manipulated_node = node;
+            set_node_matrix(node, m);
+        }
+    }
+
+    void show_view_guizmo(ImVec2 window_pos, ImVec2 window_size) {
         ImVec2 guizmo_size(150, 150);
         ImVec2 guizmo_pos(window_pos.x + window_size.x - guizmo_size.x, window_pos.y);
         ImColor guizmo_bg_color = ImColor(0, 0, 0, 1);
@@ -309,24 +371,24 @@ struct ObjectProperties {
     float node_op_factor;
 
     bool changed = false;
-    bool selected_node_changed = false;
+    bool selection_changed = false;
+    bool shown_node_transform_manipulated = false;
 
   public:
     /* TODO: add padding, other style fixes */
     void show() {
-        selected_node_changed = shown_node != object_tree.selected_node;
+        selection_changed = shown_node != object_tree.selected_node;
 
-        if (selected_node_changed) {
+        if (selection_changed) {
             obj::NodeRef prev_shown_node = shown_node;
             shown_node = object_tree.selected_node;
 
             /* previously shown node might already be deleted */
             if (prev_shown_node.exists()) {
-                EventDataNodeUpdate evt_data;
-                evt_data.node_id = prev_shown_node->id;
-                fill_upd_event_data(evt_data);
                 MR_LOG_DEBUG("Updating node because another node is selected (node_id = " MR_OBJ_FS_NODE_ID ")",
                              prev_shown_node->id);
+
+                EventDataNodeUpdate evt_data = get_upd_event_data(prev_shown_node);
                 dispatch_event(EventType::NODE_UPDATE, &evt_data);
             }
 
@@ -342,6 +404,14 @@ struct ObjectProperties {
                 node_op_factor = 0;
                 node_op = obj::NodeOperation::NONE;
             }
+        }
+
+        shown_node_transform_manipulated =
+            !viewport.manipulated_node.is_null() && viewport.manipulated_node == shown_node;
+
+        if (shown_node_transform_manipulated) {
+            /* TODO: when rotation and scale added, update those too */
+            node_pos = shown_node->pos;
         }
 
         if (!shown_node.exists()) {
@@ -363,9 +433,7 @@ struct ObjectProperties {
 
         if (changed) {
             /* shown must exist, no need to check */
-            EventDataNodeUpdate evt_data;
-            evt_data.node_id = shown_node->id;
-            fill_upd_event_data(evt_data);
+            EventDataNodeUpdate evt_data = get_upd_event_data(shown_node);
             dispatch_event(EventType::NODE_UPDATE, &evt_data);
         }
     }
@@ -388,10 +456,16 @@ struct ObjectProperties {
     void show_pos() {
         ImGui::Text("Position:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##pos", (float *)&node_pos, 0.05, 0, 0, "%.3f", ImGuiSliderFlags_NoRoundToFormat)) {
-            changed = true;
-        } else {
-            change_on_deact_if_needed();
+        bool pos_updated =
+            ImGui::DragFloat3("##pos", (float *)&node_pos, 0.05, 0, 0, "%.3f", ImGuiSliderFlags_NoRoundToFormat) ||
+            ImGui::IsItemDeactivated();
+
+        if (pos_updated && !selection_changed && !shown_node_transform_manipulated) {
+            if (pos_updated) {
+                changed = true;
+            } else {
+                change_on_deact_if_needed();
+            }
         }
     }
 
@@ -429,16 +503,22 @@ struct ObjectProperties {
 
     void change_on_deact_if_needed() {
         /* if item was deactivated by selecting a different node - data was already saved for the prev node */
-        if (ImGui::IsItemDeactivated() && !selected_node_changed) {
+        if (ImGui::IsItemDeactivated() && !selection_changed) {
             changed = true;
         }
     }
 
-    void fill_upd_event_data(EventDataNodeUpdate &evt_data) {
-        evt_data.name = node_name_str;
-        evt_data.pos = node_pos;
-        evt_data.op = node_op;
-        evt_data.op_factor = node_op_factor;
+    EventDataNodeUpdate get_upd_event_data(obj::NodeRef node) {
+        return EventDataNodeUpdate{
+            .node_id = node->id,
+
+            .upd_flags = EventDataNodeUpdate::FLAGS_ALL,
+
+            .name = node_name_str,
+            .pos = node_pos,
+            .op = node_op,
+            .op_factor = node_op_factor,
+        };
     }
 };
 
