@@ -12,11 +12,8 @@
 #include <rlImGui.h>
 #include <utility>
 
-#include <glm/ext/matrix_clip_space.hpp>
-#include <glm/ext/matrix_float4x4.hpp>
-#include <glm/ext/matrix_transform.hpp>
 #include <glm/glm.hpp>
-#include <glm/trigonometric.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 /* TODO: maybe add selectable color theme */
 /* TODO: use different font */
@@ -24,7 +21,8 @@
 /* TODO: add shortcuts to various actions */
 namespace mr::ui {
 
-constexpr float VIEWPORT_INITIAL_ORBIT_RADIUS = 20.0f;
+constexpr glm::vec3 VIEWPORT_INITIAL_CAMERA_ORIGIN = glm::vec3(0, 0, 0);
+constexpr glm::vec3 VIEWPORT_INITIAL_CAMERA_POS = glm::vec3(0, 0, 20);
 
 EditorState state;
 
@@ -224,19 +222,37 @@ static void show_objects_tab() {
     ImGui::EndChild();
 }
 
+/* TODO: maybe move out of ui lib */
+struct Transform {
+    glm::vec3 pos;
+    glm::quat rot; /* the (0, 0, 0) rotation means looking towards -Z */
+    glm::vec3 scale;
+
+    constexpr glm::mat4 to_mat4() {
+        glm::mat4 m = glm::identity<glm::mat4>();
+
+        m = glm::translate(m, pos);
+        m = m * glm::mat4_cast(rot);
+        m = glm::scale(m, scale);
+
+        return m;
+    }
+};
+
 /* TODO: add toggling orthgonal/perspective */
 /* TODO: maybe add setting camera parameters directly (as numbers) */
 /* TODO: add rotating camera and changing orbit_radius by using mouse on the main part of viewport */
-/* TODO: maybe fix gimbal lock in the ViewManipulate */
+/* TODO: maybe fix "gimbal lock" in the ViewManipulate */
 struct Viewport {
   private:
-    float orbit_radius = VIEWPORT_INITIAL_ORBIT_RADIUS;
-    glm::mat4 view = glm::mat4(           //
-        glm::vec4(1, 0, 0, 0),            //
-        glm::vec4(0, 1, 0, 0),            //
-        glm::vec4(0, 0, 1, 0),            //
-        glm::vec4(0, 0, -orbit_radius, 1) //
-    );
+    glm::vec3 camera_origin = VIEWPORT_INITIAL_CAMERA_ORIGIN;
+    float camera_length = glm::length(camera_origin - VIEWPORT_INITIAL_CAMERA_POS);
+    Transform camera_transform = {
+        .pos = VIEWPORT_INITIAL_CAMERA_POS,
+        .rot = glm::quatLookAtRH(glm::normalize(camera_origin - VIEWPORT_INITIAL_CAMERA_POS), glm::vec3(0, 1, 0)),
+        .scale = glm::vec3(1, 1, 1),
+    };
+    glm::mat4 view = glm::inverse(camera_transform.to_mat4());
 
     glm::vec2 viewport_resolution;
     float camera_fovy = glm::radians(45.0f); /* TODO: make configurable */
@@ -250,18 +266,22 @@ struct Viewport {
     obj::NodeRef manipulated_node = obj::NodeRef::null();
 
     void show() {
-        update_rendering_params();
+        update_viewport_resolution();
+        update_proj();
+
         show_render_texture();
-        show_guizmos();
+        show_guizmos_and_manipulate();
     }
 
   private:
-    void update_rendering_params() {
+    void update_viewport_resolution() {
         /* TODO: maybe should be multiplied by some dpi factor */
         ImVec2 im_view_res = ImGui::GetWindowSize();
         viewport_resolution.x = im_view_res.x;
         viewport_resolution.y = im_view_res.y;
+    }
 
+    void update_proj() {
         float aspect = viewport_resolution.x / viewport_resolution.y;
         proj = glm::perspective(camera_fovy, aspect, camera_z_near, camera_z_far);
     }
@@ -289,15 +309,20 @@ struct Viewport {
         }
     }
 
-    void show_guizmos() {
+    void show_guizmos_and_manipulate() {
         ImVec2 window_pos = ImGui::GetWindowPos();
         ImVec2 window_size = ImGui::GetWindowSize();
 
         ImGuizmo::SetDrawlist();
         ImGuizmo::SetRect(window_pos.x, window_pos.y, window_size.x, window_size.y);
 
+        if (!show_view_guizmo(window_pos, window_size)) {
+            handle_camera_mouse();
+        }
+
+        view = glm::inverse(camera_transform.to_mat4());
+
         show_node_manipulate_guizmo();
-        show_view_guizmo(window_pos, window_size);
     }
 
     glm::mat4 get_node_matrix(obj::NodeRef node) {
@@ -333,7 +358,8 @@ struct Viewport {
         if (!node.exists())
             return;
 
-        ImGuizmo::OPERATION operation = ImGuizmo::TRANSLATE; /* FIXME: placeholder, add rotation and scale too, make mode selectable */
+        ImGuizmo::OPERATION operation =
+            ImGuizmo::TRANSLATE; /* FIXME: placeholder, add rotation and scale too, make mode selectable */
         glm::mat4 m = get_node_matrix(node);
 
         /* TODO: add snapping */
@@ -343,15 +369,34 @@ struct Viewport {
         }
     }
 
-    void show_view_guizmo(ImVec2 window_pos, ImVec2 window_size) {
+    bool show_view_guizmo(ImVec2 window_pos, ImVec2 window_size) {
         ImVec2 guizmo_size(150, 150);
         ImVec2 guizmo_pos(window_pos.x + window_size.x - guizmo_size.x, window_pos.y);
         ImColor guizmo_bg_color = ImColor(0, 0, 0, 1);
 
+        glm::mat4 view_copy = view;
         glm::mat4 model_dummy = glm::identity<glm::mat4>();
 
-        ImGuizmo::ViewManipulate((float *)&view, (float *)&proj, ImGuizmo::ROTATE, ImGuizmo::WORLD,
-                                 (float *)&model_dummy, orbit_radius, guizmo_pos, guizmo_size, guizmo_bg_color);
+        ImGuizmo::ViewManipulate((float *)&view_copy, (float *)&proj, ImGuizmo::ROTATE, ImGuizmo::WORLD,
+                                 (float *)&model_dummy, camera_length, guizmo_pos, guizmo_size, guizmo_bg_color);
+
+        bool is_manipulating = ImGuizmo::IsUsingViewManipulate();
+
+        if (is_manipulating) {
+            glm::mat4 view_inv = glm::inverse(view_copy);
+
+            camera_transform = {
+                .pos = glm::vec3(view_inv[3]),
+                .rot = glm::normalize(glm::quat_cast(view_inv)),
+                .scale = glm::vec3(1, 1, 1),
+            };
+        }
+
+        return is_manipulating;
+    }
+
+    void handle_camera_mouse() {
+        /* TODO */
     }
 };
 

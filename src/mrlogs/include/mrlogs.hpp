@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdarg>
+#include <glm/glm.hpp>
 
 namespace mr::logs {
 
@@ -16,6 +17,9 @@ void vlog(Level level, const char *format_str, va_list argv);
 void log(Level level, const char *formatStr, ...) [[gnu::format(printf, 2, 3)]];
 void set_level_threshold(Level level);
 
+void dump(Level level, const char *header, const glm::mat4 &m);
+void dump(Level level, const char *header, const glm::vec3 &v);
+
 } // namespace mr::logs
 
 #define MR_LOG_TRACE(format_str, ...) logs::log(logs::Level::TRACE, format_str __VA_OPT__(, ) __VA_ARGS__)
@@ -23,3 +27,9 @@ void set_level_threshold(Level level);
 #define MR_LOG_INFO(format_str, ...) logs::log(logs::Level::INFO, format_str __VA_OPT__(, ) __VA_ARGS__)
 #define MR_LOG_WARNING(format_str, ...) logs::log(logs::Level::WARNING, format_str __VA_OPT__(, ) __VA_ARGS__)
 #define MR_LOG_ERROR(format_str, ...) logs::log(logs::Level::ERROR, format_str __VA_OPT__(, ) __VA_ARGS__)
+
+#define MR_LOG_DUMP_TRACE(header, x) logs::dump(logs::Level::TRACE, header, x)
+#define MR_LOG_DUMP_DEBUG(header, x) logs::dump(logs::Level::DEBUG, header, x)
+#define MR_LOG_DUMP_INFO(header, x) logs::dump(logs::Level::INFO, header, x)
+#define MR_LOG_DUMP_WARNING(header, x) logs::dump(logs::Level::WARNING, header, x)
+#define MR_LOG_DUMP_ERROR(header, x) logs::dump(logs::Level::ERROR, header, x)
