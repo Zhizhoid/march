@@ -58,7 +58,7 @@ struct Node {
     std::string name;
     NodeOperation op;
     float op_factor; /* operation smoothing factor */
-    glm::vec3 pos;
+    glm::vec3 pos;   /* TODO: probably change to Transform, maybe send to shader as a model matrix */
 
     NodeData data;
 

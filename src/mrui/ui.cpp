@@ -24,6 +24,12 @@ namespace mr::ui {
 constexpr glm::vec3 VIEWPORT_INITIAL_CAMERA_ORIGIN = glm::vec3(0, 0, 0);
 constexpr glm::vec3 VIEWPORT_INITIAL_CAMERA_POS = glm::vec3(0, 0, 20);
 
+constexpr float VIEWPORT_CAMERA_MOUSE_ZOOM_MIN = 0.1f;
+constexpr float VIEWPORT_CAMERA_MOUSE_ZOOM_MAX = 1000.0f;
+constexpr float VIEWPORT_CAMERA_MOUSE_ZOOM_SPEED = 1.0f;
+constexpr float VIEWPORT_CAMERA_MOUSE_PAN_SPEED = 0.001f;
+constexpr float VIEWPORT_CAMERA_MOUSE_ORBIT_SPEED = 3.0f * glm::pi<float>();
+
 EditorState state;
 
 static void init_state() {
@@ -243,6 +249,8 @@ struct Transform {
 /* TODO: maybe add setting camera parameters directly (as numbers) */
 /* TODO: add rotating camera and changing orbit_radius by using mouse on the main part of viewport */
 /* TODO: maybe fix "gimbal lock" in the ViewManipulate */
+/* TODO: add ability to center on an object */
+/* TODO: refactor into multiple components, at least move out the camera logic */
 struct Viewport {
   private:
     glm::vec3 camera_origin = VIEWPORT_INITIAL_CAMERA_ORIGIN;
@@ -317,7 +325,7 @@ struct Viewport {
         ImGuizmo::SetRect(window_pos.x, window_pos.y, window_size.x, window_size.y);
 
         if (!show_view_guizmo(window_pos, window_size)) {
-            handle_camera_mouse();
+            handle_camera_mouse(window_size);
         }
 
         view = glm::inverse(camera_transform.to_mat4());
@@ -395,8 +403,44 @@ struct Viewport {
         return is_manipulating;
     }
 
-    void handle_camera_mouse() {
-        /* TODO */
+    void handle_camera_mouse(ImVec2 window_size) {
+        ImGuiIO &io = ImGui::GetIO();
+
+        bool is_zooming = io.MouseWheel != 0.0f;
+        bool is_panning = io.MouseDown[ImGuiMouseButton_Middle] && io.KeyShift;
+        bool is_orbiting = !is_panning && io.MouseDown[ImGuiMouseButton_Middle];
+
+        /* zoom */
+        if (is_zooming) {
+            /* TODO: make camera zoom exponential */
+            camera_length += (-io.MouseWheel) * VIEWPORT_CAMERA_MOUSE_ZOOM_SPEED;
+            camera_length = glm::clamp(camera_length, VIEWPORT_CAMERA_MOUSE_ZOOM_MIN, VIEWPORT_CAMERA_MOUSE_ZOOM_MAX);
+        }
+
+        /* orbit */
+        if (is_orbiting) {
+            glm::vec2 orbit_delta(-io.MouseDelta.x, -io.MouseDelta.y); /* x - yaw, y - pitch */
+            orbit_delta *= VIEWPORT_CAMERA_MOUSE_ORBIT_SPEED / window_size.y;
+
+            glm::quat q_yaw = glm::angleAxis(orbit_delta.x, glm::vec3(0, 1, 0));
+            glm::quat q_pitch = glm::angleAxis(orbit_delta.y, glm::vec3(1, 0, 0));
+
+            camera_transform.rot = glm::normalize(q_yaw * camera_transform.rot * q_pitch);
+        }
+
+        glm::mat3 m_rot = glm::mat3_cast(camera_transform.rot);
+
+        /* pan */
+        if (is_panning) {
+            /* TODO: normalize pan speed so it is resolution-agnostic and also relative to zoom */
+            glm::vec3 pan_delta(-io.MouseDelta.x, io.MouseDelta.y, 0);
+            pan_delta *= camera_length * VIEWPORT_CAMERA_MOUSE_PAN_SPEED;
+            pan_delta = m_rot * pan_delta;
+
+            camera_origin += pan_delta;
+        }
+
+        camera_transform.pos = camera_origin + m_rot * glm::vec3(0, 0, camera_length);
     }
 };
 
