@@ -21,11 +21,15 @@
 /* constants */
 const float INF = 1.0 / 0.0;
 
-const float EPSILON_RAYMARCH_DIST = 1e-2;
-const float EPSILON_NORMALS = 1e-2;
+/* TODO: tune parameters, maybe set with uniforms to allow controlling quality */
+
+/* lower EPSILON_RAYMARCH_DIST to improve quality, requires higher MAX_MARCHING_STEPS to avoid artifacts */
+const float EPSILON_RAYMARCH_DIST = 1e-4;
+
+const float EPSILON_NORMALS = 1e-5;
 const float EPSILON_TINY = 1e-20;
 
-const int MAX_MARCHING_STEPS = 64;
+const int MAX_MARCHING_STEPS = 128;
 const float MARCHING_END = 1000.0;
 
 struct ObjectData {
