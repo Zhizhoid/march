@@ -355,6 +355,7 @@ struct Viewport {
         glm::mat4 m = node->get_model_global();
 
         /* TODO: add snapping */
+        /* FIXME: while rotating around 1 axis the other 2 change, maybe do something about this */
         if (ImGuizmo::Manipulate((float *)&view, (float *)&proj, operation, mode, (float *)&m)) {
             manipulated_node = node;
             set_node_matrix(node, m);
@@ -446,7 +447,7 @@ struct NodeUiTransform {
 
     NodeUiTransform normalize() {
         NodeUiTransform t = *this;
-        t.rot_euler_degrees = glm::mod(t.rot_euler_degrees, glm::vec3(360.0));
+        t.rot_euler_degrees = glm::mod(t.rot_euler_degrees + 180.0f, glm::vec3(360.0f)) - 180.0f;
         return t;
     }
 };
