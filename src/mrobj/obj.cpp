@@ -129,7 +129,9 @@ NodeId create_node(NodeType node_type, std::string_view node_name) {
     node.name = std::move(name_copy);
     node.op = NodeOperation::NONE;
     node.op_factor = 0;
-    node.transfom = math::Transform();
+    node._transfom = math::Transform();
+    node._model_global = glm::identity<glm::mat4>();
+    node._model_global_dirty = true;
     node.parent_id = NODE_ID_NULL;
     node.prev_child_id = NODE_ID_NULL;
     node.next_child_id = NODE_ID_NULL;

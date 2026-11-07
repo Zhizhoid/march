@@ -57,9 +57,12 @@ struct Node {
     /* TODO: maybe change from string to some statically sized storage type (and add max name length) */
     NodeType type;
     std::string name;
-    math::Transform transfom;
     NodeOperation op;
     float op_factor; /* operation smoothing factor */
+
+    math::Transform _transfom;       /* do not access directly */
+    glm::mat4 _model_global;         /* do not access directly */
+    bool _model_global_dirty = true; /* do not access directly; only valid for non-orphan nodes */
 
     NodeData data;
 
@@ -73,6 +76,11 @@ struct Node {
     Node(Node &&) = default;
     Node &operator=(Node &&) = default;
     Node() = default;
+
+    const math::Transform &get_transform() const;
+    void set_transform(const math::Transform &t);
+
+    const glm::mat4 &get_model_global();
 };
 
 void init();

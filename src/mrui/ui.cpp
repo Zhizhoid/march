@@ -319,11 +319,19 @@ struct Viewport {
         show_node_manipulate_guizmo();
     }
 
-    void set_node_matrix(obj::NodeRef node, const glm::mat4 &m) {
+    void set_node_matrix(obj::NodeRef node, const glm::mat4 &m_global) {
+        glm::mat4 m_local;
+
+        if (node.get_parent().exists()) {
+            m_local = glm::inverse(node.get_parent()->get_model_global()) * m_global;
+        } else {
+            m_local = m_global;
+        }
+
         EventDataNodeUpdate evt_data;
         evt_data.node_id = node->id;
         evt_data.upd_flags = EventDataNodeUpdate::FLAG_TRANSFORM;
-        evt_data.transfom = math::Transform(m);
+        evt_data.transfom = math::Transform(m_local);
         dispatch_event(EventType::NODE_UPDATE, &evt_data);
     }
 
@@ -335,12 +343,14 @@ struct Viewport {
         if (!node.exists())
             return;
 
-        ImGuizmo::OPERATION operation =
-            ImGuizmo::TRANSLATE; /* FIXME: placeholder, add rotation and scale too, make mode selectable */
-        glm::mat4 m = node->transfom.to_mat4();
+        /* TODO: make operation and mode selectable,though ImGuizmo::LOCAL can be buggy */
+        ImGuizmo::OPERATION operation = ImGuizmo::TRANSLATE;
+        ImGuizmo::MODE mode = ImGuizmo::WORLD;
+
+        glm::mat4 m = node->get_model_global();
 
         /* TODO: add snapping */
-        if (ImGuizmo::Manipulate((float *)&view, (float *)&proj, operation, ImGuizmo::WORLD, (float *)&m)) {
+        if (ImGuizmo::Manipulate((float *)&view, (float *)&proj, operation, mode, (float *)&m)) {
             manipulated_node = node;
             set_node_matrix(node, m);
         }
@@ -448,7 +458,7 @@ struct ObjectProperties {
 
             if (shown_node.exists()) {
                 node_name_str = shown_node->name;
-                node_transform = shown_node->transfom;
+                node_transform = shown_node->get_transform();
                 node_op_factor = shown_node->op_factor;
                 node_op = shown_node->op;
             } else {
@@ -460,11 +470,12 @@ struct ObjectProperties {
             }
         }
 
+        /* TODO: perhaps also need to check if shown_node is in a sub-tree of a manipulated node */
         shown_node_transform_manipulated =
             !viewport.manipulated_node.is_null() && viewport.manipulated_node == shown_node;
 
         if (shown_node_transform_manipulated) {
-            node_transform = shown_node->transfom;
+            node_transform = shown_node->get_transform();
         }
 
         if (!shown_node.exists()) {
@@ -478,7 +489,7 @@ struct ObjectProperties {
 
         show_type();
         show_name();
-        show_pos(); /* TODO: do show_transform instead */
+        show_transform();
         show_op();
         show_op_factor();
 
@@ -506,15 +517,37 @@ struct ObjectProperties {
         change_on_deact_if_needed();
     }
 
-    void show_pos() {
+    void show_transform() {
+        ImGuiSliderFlags flags = ImGuiSliderFlags_NoRoundToFormat;
+        const char *fs = "%.3f";
+        bool transform_updated = false;
+
         ImGui::Text("Position:");
         ImGui::SameLine();
-        bool pos_updated = ImGui::DragFloat3("##pos", (float *)&node_transform.pos, 0.05, 0, 0, "%.3f",
-                                             ImGuiSliderFlags_NoRoundToFormat) ||
-                           ImGui::IsItemDeactivated();
+        if (ImGui::DragFloat3("##pos", (float *)&node_transform.pos, 0.05, 0, 0, fs, flags))
+            transform_updated = true;
 
-        if (pos_updated && !selection_changed && !shown_node_transform_manipulated) {
-            if (pos_updated) {
+        glm::vec3 rot_euler_degrees = glm::degrees(glm::eulerAngles(node_transform.rot));
+
+        /* FIXME: y axis value is initially displayed as -0 for some reason */
+        ImGui::Text("Rotation:");
+        ImGui::SameLine();
+        if (ImGui::DragFloat3("##rot", (float *)&rot_euler_degrees, 1, 0, 0, fs, flags)) {
+            node_transform.rot = glm::quat(glm::radians(rot_euler_degrees));
+            transform_updated = true;
+        }
+
+        /* FIXME: scale < 1 on any axis results in artifacts */
+        ImGui::Text("Scale:");
+        ImGui::SameLine();
+        if (ImGui::DragFloat3("##scale", (float *)&node_transform.scale, 0.05, 0, 0, fs, flags))
+            transform_updated = true;
+
+        if (ImGui::IsItemDeactivated())
+            transform_updated = true;
+
+        if (transform_updated && !selection_changed && !shown_node_transform_manipulated) {
+            if (transform_updated) {
                 changed = true;
             } else {
                 change_on_deact_if_needed();
