@@ -429,12 +429,33 @@ static void show_viewport() {
     viewport.show();
 }
 
+struct NodeUiTransform {
+    glm::vec3 pos;
+    glm::vec3 rot_euler_degrees;
+    float scale;
+
+    NodeUiTransform() : NodeUiTransform(math::UniformTransform()) {};
+
+    explicit NodeUiTransform(math::UniformTransform ut)
+        : pos(ut.pos), rot_euler_degrees(glm::degrees(glm::eulerAngles(ut.rot))), scale(ut.scale) {}
+
+    math::UniformTransform get_uniform_transform() {
+        return math::UniformTransform(pos, glm::quat(glm::radians(rot_euler_degrees)), scale);
+    }
+
+    NodeUiTransform normalize() {
+        NodeUiTransform t = *this;
+        t.rot_euler_degrees = glm::mod(t.rot_euler_degrees, glm::vec3(360.0));
+        return t;
+    }
+};
+
 struct ObjectProperties {
   private:
     obj::NodeRef shown_node = obj::NodeRef::null();
 
     std::string node_name_str;
-    math::UniformTransform node_transform;
+    NodeUiTransform node_ui_transform;
     obj::NodeOperation node_op;
     float node_op_factor;
 
@@ -462,13 +483,13 @@ struct ObjectProperties {
 
             if (shown_node.exists()) {
                 node_name_str = shown_node->name;
-                node_transform = shown_node->get_transform();
+                node_ui_transform = NodeUiTransform(shown_node->get_transform());
                 node_op_factor = shown_node->op_factor;
                 node_op = shown_node->op;
             } else {
                 /* reset JIC */
                 node_name_str = "";
-                node_transform = math::UniformTransform();
+                node_ui_transform = NodeUiTransform();
                 node_op_factor = 0;
                 node_op = obj::NodeOperation::NONE;
             }
@@ -479,7 +500,7 @@ struct ObjectProperties {
             !viewport.manipulated_node.is_null() && viewport.manipulated_node == shown_node;
 
         if (shown_node_transform_manipulated) {
-            node_transform = shown_node->get_transform();
+            node_ui_transform = NodeUiTransform(shown_node->get_transform());
         }
 
         if (!shown_node.exists()) {
@@ -528,23 +549,20 @@ struct ObjectProperties {
 
         ImGui::Text("Position:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##pos", (float *)&node_transform.pos, 0.05, 0, 0, fs, flags))
+        if (ImGui::DragFloat3("##pos", (float *)&node_ui_transform.pos, 0.05, 0, 0, fs, flags))
             transform_updated = true;
 
-        glm::vec3 rot_euler_degrees = glm::degrees(glm::eulerAngles(node_transform.rot));
-
         /* FIXME: y axis value is initially displayed as -0 for some reason */
-        /* FIXME: cannot rotate well around the y axis */
         ImGui::Text("Rotation:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##rot", (float *)&rot_euler_degrees, 1, 0, 0, fs, flags)) {
-            node_transform.rot = glm::quat(glm::radians(rot_euler_degrees));
+        if (ImGui::DragFloat3("##rot", (float *)&node_ui_transform.rot_euler_degrees, 1, 0, 0, fs, flags)) {
+            node_ui_transform = node_ui_transform.normalize();
             transform_updated = true;
         }
 
         ImGui::Text("Scale:");
         ImGui::SameLine();
-        if (ImGui::DragFloat("##scale", (float *)&node_transform.scale, 0.05, SCALE_MIN, SCALE_MAX, fs, flags))
+        if (ImGui::DragFloat("##scale", (float *)&node_ui_transform.scale, 0.05, SCALE_MIN, SCALE_MAX, fs, flags))
             transform_updated = true;
 
         if (ImGui::IsItemDeactivated())
@@ -605,7 +623,7 @@ struct ObjectProperties {
             .upd_flags = EventDataNodeUpdate::FLAGS_ALL,
 
             .name = node_name_str,
-            .transform = node_transform,
+            .transform = node_ui_transform.get_uniform_transform(),
             .op = node_op,
             .op_factor = node_op_factor,
         };
