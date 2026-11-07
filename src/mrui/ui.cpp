@@ -313,14 +313,13 @@ struct Viewport {
         ImGuizmo::SetDrawlist();
         ImGuizmo::SetRect(window_pos.x, window_pos.y, window_size.x, window_size.y);
 
-        /* FIXME: ViewManipulate gizmo should be render on top of regular Manipulate */
-        if (!show_view_guizmo(window_pos, window_size)) {
+        bool is_manipulating_node = show_node_manipulate_guizmo();
+
+        if (!show_view_guizmo(window_pos, window_size, is_manipulating_node) && !is_manipulating_node) {
             handle_camera_mouse(window_size);
         }
 
         view = glm::inverse(camera_transform.to_mat4());
-
-        show_node_manipulate_guizmo();
     }
 
     void set_node_matrix(obj::NodeRef node, const glm::mat4 &m_global) {
@@ -339,13 +338,14 @@ struct Viewport {
         dispatch_event(EventType::NODE_UPDATE, &evt_data);
     }
 
-    void show_node_manipulate_guizmo() {
+    /* returns wherther the guizmo is being used (not whether node transform is updated) */
+    bool show_node_manipulate_guizmo() {
         manipulated_node = obj::NodeRef::null();
 
         obj::NodeRef node = object_tree.selected_node;
 
         if (!node.exists())
-            return;
+            return false;
 
         /* TODO: make operation and mode selectable, ImGuizmo::LOCAL should be fine now that scaling is uniform */
         /* TODO: maybe vendor/fork ImGuizmo and add ability to have only the uniform scaling guizmo */
@@ -360,9 +360,11 @@ struct Viewport {
             manipulated_node = node;
             set_node_matrix(node, m);
         }
+
+        return ImGuizmo::IsUsingAny();
     }
 
-    bool show_view_guizmo(ImVec2 window_pos, ImVec2 window_size) {
+    bool show_view_guizmo(ImVec2 window_pos, ImVec2 window_size, bool is_manipulating_node) {
         ImVec2 guizmo_size(150, 150);
         ImVec2 guizmo_pos(window_pos.x + window_size.x - guizmo_size.x, window_pos.y);
         ImColor guizmo_bg_color = ImColor(0, 0, 0, 1);
@@ -373,7 +375,7 @@ struct Viewport {
         ImGuizmo::ViewManipulate((float *)&view_copy, (float *)&proj, ImGuizmo::ROTATE, ImGuizmo::WORLD,
                                  (float *)&model_dummy, camera_length, guizmo_pos, guizmo_size, guizmo_bg_color);
 
-        bool is_manipulating = ImGuizmo::IsUsingViewManipulate();
+        bool is_manipulating = ImGuizmo::IsUsingViewManipulate() && !is_manipulating_node;
 
         if (is_manipulating) {
             glm::mat4 view_inv = glm::inverse(view_copy);
