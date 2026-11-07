@@ -37,7 +37,7 @@ struct ObjectData {
     uint op;
     float op_factor;
     /* 4 byte padding */
-    vec4 pos;
+    mat4 model_inv;
     vec4 attr0;
 };
 
@@ -82,8 +82,8 @@ float sdf_sphere(vec3 p, float r) {
     return length(p) - r;
 }
 
-float sdf_object_sphere(vec3 p, ObjectData obj) {
-    return sdf_sphere(p - obj.pos.xyz, obj.attr0.x);
+float sdf_object_sphere(vec3 p, vec4 attr0) {
+    return sdf_sphere(p, attr0.x);
 }
 
 float sdf_rounded_box(vec3 p, vec3 b, float r) {
@@ -91,17 +91,19 @@ float sdf_rounded_box(vec3 p, vec3 b, float r) {
     return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
 }
 
-float sdf_object_rounded_box(vec3 p, ObjectData obj) {
-    return sdf_rounded_box(p - obj.pos.xyz, obj.attr0.xyz, obj.attr0.w);
+float sdf_object_rounded_box(vec3 p, vec4 attr0) {
+    return sdf_rounded_box(p, attr0.xyz, attr0.w);
 }
 
 /* handles regular objects (not scene_beg/scene_end) */
 float sdf_object(vec3 p, ObjectData obj) {
+    p = (obj.model_inv * vec4(p, 1.0)).xyz;
+
     switch (obj.type) {
     case MR_OBJECT_TYPE_SPHERE:
-        return sdf_object_sphere(p, obj);
+        return sdf_object_sphere(p, obj.attr0);
     case MR_OBJECT_TYPE_ROUNDED_BOX:
-        return sdf_object_rounded_box(p, obj);
+        return sdf_object_rounded_box(p, obj.attr0);
     default:
         return INF;
     }
@@ -131,8 +133,6 @@ float sdf_root(vec3 p) {
     int stack_frame = 0;
     dstack[0] = INF;
 
-    vec4 scene_offset_sum = vec4(0.0);
-
     for (int i = 0; i < u_object_count; i++) {
         ObjectData obj = objects[i];
 
@@ -148,7 +148,6 @@ float sdf_root(vec3 p) {
 
             stack_frame++;
             dstack[stack_frame] = INF;
-            scene_offset_sum += obj.pos;
             break;
         case MR_OBJECT_TYPE_SCENE_END:
 #ifdef MR_DEBUG_SHADERS
@@ -160,12 +159,9 @@ float sdf_root(vec3 p) {
 #endif /* MR_DEBUG_SHADERS */
 
             stack_frame--;
-            scene_offset_sum -= obj.pos;
-
             dstack[stack_frame] = do_op(obj.op, dstack[stack_frame], dstack[stack_frame + 1], obj.op_factor);
             break;
         default:
-            obj.pos += scene_offset_sum;
             dstack[stack_frame] = do_op(obj.op, dstack[stack_frame], sdf_object(p, obj), obj.op_factor);
         }
     }

@@ -1,7 +1,9 @@
+#include <mrprot.hpp>
+
 #include <format>
+#include <glm/glm.hpp>
 #include <mrlogs.hpp>
 #include <mrobj.hpp>
-#include <mrprot.hpp>
 
 namespace mr::prot {
 
@@ -49,7 +51,16 @@ static Status write_node(NodeRef node, CompCtx &ctx) {
 
     obj.op = match_op(node->op);
     obj.op_factor = node->op_factor;
-    obj.pos = vec4(node->pos, 0);
+
+    /* TODO: remove */
+    // obj.pos = vec4(node->pos, 0);
+    // if (node.get_parent().exists()) {
+    //     obj.pos += vec4(node.get_parent()->pos, 0);
+    // }
+    obj.model_inv = glm::inverse(node->transfom.to_mat4());
+    if (node.get_parent().exists()) {
+        obj.model_inv = obj.model_inv * glm::inverse(node.get_parent()->transfom.to_mat4());
+    }
 
     if (node->type == NodeType::OBJECT) {
         obj.type = MR_OBJECT_TYPE_ROUNDED_BOX; /* FIXME: placeholder */

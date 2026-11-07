@@ -3,6 +3,7 @@
 #include <cinttypes>
 #include <glm/glm.hpp>
 #include <limits>
+#include <mrmath.hpp>
 #include <string>
 #include <string_view>
 
@@ -56,9 +57,9 @@ struct Node {
     /* TODO: maybe change from string to some statically sized storage type (and add max name length) */
     NodeType type;
     std::string name;
+    math::Transform transfom;
     NodeOperation op;
     float op_factor; /* operation smoothing factor */
-    glm::vec3 pos;   /* TODO: probably change to Transform, maybe send to shader as a model matrix */
 
     NodeData data;
 

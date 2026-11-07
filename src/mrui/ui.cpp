@@ -8,6 +8,7 @@
 #include <imgui.h>
 #include <imgui_stdlib.h>
 #include <mrlogs.hpp>
+#include <mrmath.hpp>
 #include <mrobj.hpp>
 #include <rlImGui.h>
 #include <utility>
@@ -228,23 +229,6 @@ static void show_objects_tab() {
     ImGui::EndChild();
 }
 
-/* TODO: maybe move out of ui lib */
-struct Transform {
-    glm::vec3 pos;
-    glm::quat rot; /* the (0, 0, 0) rotation means looking towards -Z */
-    glm::vec3 scale;
-
-    constexpr glm::mat4 to_mat4() {
-        glm::mat4 m = glm::identity<glm::mat4>();
-
-        m = glm::translate(m, pos);
-        m = m * glm::mat4_cast(rot);
-        m = glm::scale(m, scale);
-
-        return m;
-    }
-};
-
 /* TODO: add toggling orthgonal/perspective */
 /* TODO: maybe add setting camera parameters directly (as numbers) */
 /* TODO: add rotating camera and changing orbit_radius by using mouse on the main part of viewport */
@@ -255,11 +239,12 @@ struct Viewport {
   private:
     glm::vec3 camera_origin = VIEWPORT_INITIAL_CAMERA_ORIGIN;
     float camera_length = glm::length(camera_origin - VIEWPORT_INITIAL_CAMERA_POS);
-    Transform camera_transform = {
-        .pos = VIEWPORT_INITIAL_CAMERA_POS,
-        .rot = glm::quatLookAtRH(glm::normalize(camera_origin - VIEWPORT_INITIAL_CAMERA_POS), glm::vec3(0, 1, 0)),
-        .scale = glm::vec3(1, 1, 1),
-    };
+
+    math::Transform camera_transform = math::Transform(
+        VIEWPORT_INITIAL_CAMERA_POS,
+        glm::quatLookAtRH(glm::normalize(camera_origin - VIEWPORT_INITIAL_CAMERA_POS), glm::vec3(0, 1, 0)),
+        glm::vec3(1, 1, 1));
+
     glm::mat4 view = glm::inverse(camera_transform.to_mat4());
 
     glm::vec2 viewport_resolution;
@@ -324,6 +309,7 @@ struct Viewport {
         ImGuizmo::SetDrawlist();
         ImGuizmo::SetRect(window_pos.x, window_pos.y, window_size.x, window_size.y);
 
+        /* FIXME: ViewManipulate gizmo should be render on top of regular Manipulate */
         if (!show_view_guizmo(window_pos, window_size)) {
             handle_camera_mouse(window_size);
         }
@@ -333,28 +319,11 @@ struct Viewport {
         show_node_manipulate_guizmo();
     }
 
-    glm::mat4 get_node_matrix(obj::NodeRef node) {
-        const float *ppos = (float *)&node->pos;
-        float dummy_rot[3] = {0, 0, 0};   /* FIXME: placeholder, replace when rotation is added */
-        float dummy_scale[3] = {1, 1, 1}; /* FIXME: placeholder, replace when scaling is added */
-
-        glm::mat4 m;
-        ImGuizmo::RecomposeMatrixFromComponents(ppos, dummy_rot, dummy_scale, (float *)&m);
-        return m;
-    }
-
     void set_node_matrix(obj::NodeRef node, const glm::mat4 &m) {
-        glm::vec3 pos;
-        float dummy_rot[3];   /* FIXME: placeholder, replace when rotation is added */
-        float dummy_scale[3]; /* FIXME: placeholder, replace when scaling is added */
-
-        ImGuizmo::DecomposeMatrixToComponents((float *)&m, (float *)&pos, dummy_rot, dummy_scale);
-
-        /* TODO: when added, also update rotation and scaling */
         EventDataNodeUpdate evt_data;
         evt_data.node_id = node->id;
-        evt_data.upd_flags = EventDataNodeUpdate::FLAG_POS;
-        evt_data.pos = pos;
+        evt_data.upd_flags = EventDataNodeUpdate::FLAG_TRANSFORM;
+        evt_data.transfom = math::Transform(m);
         dispatch_event(EventType::NODE_UPDATE, &evt_data);
     }
 
@@ -368,7 +337,7 @@ struct Viewport {
 
         ImGuizmo::OPERATION operation =
             ImGuizmo::TRANSLATE; /* FIXME: placeholder, add rotation and scale too, make mode selectable */
-        glm::mat4 m = get_node_matrix(node);
+        glm::mat4 m = node->transfom.to_mat4();
 
         /* TODO: add snapping */
         if (ImGuizmo::Manipulate((float *)&view, (float *)&proj, operation, ImGuizmo::WORLD, (float *)&m)) {
@@ -393,11 +362,7 @@ struct Viewport {
         if (is_manipulating) {
             glm::mat4 view_inv = glm::inverse(view_copy);
 
-            camera_transform = {
-                .pos = glm::vec3(view_inv[3]),
-                .rot = glm::normalize(glm::quat_cast(view_inv)),
-                .scale = glm::vec3(1, 1, 1),
-            };
+            camera_transform = math::Transform(view_inv);
         }
 
         return is_manipulating;
@@ -455,7 +420,7 @@ struct ObjectProperties {
     obj::NodeRef shown_node = obj::NodeRef::null();
 
     std::string node_name_str;
-    glm::vec3 node_pos;
+    math::Transform node_transform;
     obj::NodeOperation node_op;
     float node_op_factor;
 
@@ -483,13 +448,13 @@ struct ObjectProperties {
 
             if (shown_node.exists()) {
                 node_name_str = shown_node->name;
-                node_pos = shown_node->pos;
+                node_transform = shown_node->transfom;
                 node_op_factor = shown_node->op_factor;
                 node_op = shown_node->op;
             } else {
                 /* reset JIC */
                 node_name_str = "";
-                node_pos = glm::vec3(0, 0, 0);
+                node_transform = math::Transform();
                 node_op_factor = 0;
                 node_op = obj::NodeOperation::NONE;
             }
@@ -499,8 +464,7 @@ struct ObjectProperties {
             !viewport.manipulated_node.is_null() && viewport.manipulated_node == shown_node;
 
         if (shown_node_transform_manipulated) {
-            /* TODO: when rotation and scale added, update those too */
-            node_pos = shown_node->pos;
+            node_transform = shown_node->transfom;
         }
 
         if (!shown_node.exists()) {
@@ -514,7 +478,7 @@ struct ObjectProperties {
 
         show_type();
         show_name();
-        show_pos();
+        show_pos(); /* TODO: do show_transform instead */
         show_op();
         show_op_factor();
 
@@ -545,9 +509,9 @@ struct ObjectProperties {
     void show_pos() {
         ImGui::Text("Position:");
         ImGui::SameLine();
-        bool pos_updated =
-            ImGui::DragFloat3("##pos", (float *)&node_pos, 0.05, 0, 0, "%.3f", ImGuiSliderFlags_NoRoundToFormat) ||
-            ImGui::IsItemDeactivated();
+        bool pos_updated = ImGui::DragFloat3("##pos", (float *)&node_transform.pos, 0.05, 0, 0, "%.3f",
+                                             ImGuiSliderFlags_NoRoundToFormat) ||
+                           ImGui::IsItemDeactivated();
 
         if (pos_updated && !selection_changed && !shown_node_transform_manipulated) {
             if (pos_updated) {
@@ -604,7 +568,7 @@ struct ObjectProperties {
             .upd_flags = EventDataNodeUpdate::FLAGS_ALL,
 
             .name = node_name_str,
-            .pos = node_pos,
+            .transfom = node_transform,
             .op = node_op,
             .op_factor = node_op_factor,
         };

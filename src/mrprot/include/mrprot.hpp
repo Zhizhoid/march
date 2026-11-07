@@ -28,11 +28,11 @@ namespace mr::prot {
 /* SYNC WITH GLSL! */
 struct alignas(16) ObjectData {
     uint32_t type;
-    uint32_t op;     /* operation */
-    float op_factor; /* operation smoothing factor */
-    char _pad0[4];   /* 4 byte padding */
-    glm::vec4 pos;   /* xyz - scene-local position, w - unused */
-    glm::vec4 attr0; /* arbitrary data */
+    uint32_t op;         /* operation */
+    float op_factor;     /* operation smoothing factor */
+    char _pad0[4];       /* 4 byte padding */
+    glm::mat4 model_inv; /* world -> model */
+    glm::vec4 attr0;     /* arbitrary data */
 };
 
 /* TODO: maybe add an error out parameter */

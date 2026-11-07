@@ -51,7 +51,7 @@ struct EventDataNodeDelete {
 struct EventDataNodeUpdate {
     // clang-format off
     static constexpr uint64_t FLAG_NAME         = 0x00000001;
-    static constexpr uint64_t FLAG_POS          = 0x00000002;
+    static constexpr uint64_t FLAG_TRANSFORM    = 0x00000002;
     static constexpr uint64_t FLAG_OP           = 0x00000004;
     static constexpr uint64_t FLAG_OP_FACTOR    = 0x00000008;
     static constexpr uint64_t FLAGS_ALL         = (uint64_t)-1;
@@ -61,7 +61,7 @@ struct EventDataNodeUpdate {
     uint64_t upd_flags;
 
     std::string_view name;
-    glm::vec3 pos;
+    math::Transform transfom;
     obj::NodeOperation op;
     float op_factor;
 };

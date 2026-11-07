@@ -1,4 +1,3 @@
-#include "mrobj.hpp"
 #include <cstdint>
 #include <filesystem>
 #include <string_view>
@@ -6,6 +5,8 @@
 #include <mrcommon.hpp>
 #include <mrdiag.hpp>
 #include <mrlogs.hpp>
+#include <mrmath.hpp>
+#include <mrobj.hpp>
 #include <mrprot.hpp>
 #include <mrui.hpp>
 
@@ -149,7 +150,7 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
     obj::NodeId node_id = obj::create_node(data->node_type, data->node_name);
     obj::NodeRef node(node_id);
     node->op = obj::NodeOperation::UNION; /* union by default */
-    node->pos = vec3(0, 0, 0);
+    node->transfom = math::Transform();
 
     if (data->node_type == obj::NodeType::OBJECT) {
         node->data.object.attr0 = glm::vec4(1, 1, 1, 0); /* FIXME: placeholder */
@@ -180,8 +181,8 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
 
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_NAME)
         node->name = data->name;
-    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_POS)
-        node->pos = data->pos;
+    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_TRANSFORM)
+        node->transfom = data->transfom;
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_OP)
         node->op = data->op;
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_OP_FACTOR)
