@@ -167,7 +167,7 @@ float sdf_root(vec3 p) {
     }
 
 #ifdef MR_DEBUG_SHADERS
-    if (scene_depth != 0) {
+    if (stack_frame != 0) {
         /* there are less scene_end's the scene_beg's */
         err_flag = true;
         return INF;
