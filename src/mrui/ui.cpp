@@ -347,8 +347,9 @@ struct Viewport {
         if (!node.exists())
             return;
 
-        /* TODO: make operation and mode selectable,though ImGuizmo::LOCAL can be buggy */
-        ImGuizmo::OPERATION operation = ImGuizmo::TRANSLATE;
+        /* TODO: make operation and mode selectable, ImGuizmo::LOCAL should be fine now that scaling is uniform */
+        /* TODO: maybe vendor/fork ImGuizmo and add ability to have only the uniform scaling guizmo */
+        ImGuizmo::OPERATION operation = ImGuizmo::TRANSLATE | ImGuizmo::ROTATE;
         ImGuizmo::MODE mode = ImGuizmo::WORLD;
 
         glm::mat4 m = node->get_model_global();
