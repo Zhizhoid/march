@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <imgui.h>
 #include <imgui_stdlib.h>
+#include <limits>
 #include <mrlogs.hpp>
 #include <mrmath.hpp>
 #include <mrobj.hpp>
@@ -30,6 +31,9 @@ constexpr float VIEWPORT_CAMERA_MOUSE_ZOOM_MAX = 1000.0f;
 constexpr float VIEWPORT_CAMERA_MOUSE_ZOOM_SPEED = 1.0f;
 constexpr float VIEWPORT_CAMERA_MOUSE_PAN_SPEED = 0.001f;
 constexpr float VIEWPORT_CAMERA_MOUSE_ORBIT_SPEED = 3.0f * glm::pi<float>();
+
+constexpr float SCALE_MIN = 0.01f;
+constexpr float SCALE_MAX = std::numeric_limits<float>::max();
 
 EditorState state;
 
@@ -331,7 +335,7 @@ struct Viewport {
         EventDataNodeUpdate evt_data;
         evt_data.node_id = node->id;
         evt_data.upd_flags = EventDataNodeUpdate::FLAG_TRANSFORM;
-        evt_data.transfom = math::Transform(m_local);
+        evt_data.transform = math::UniformTransform(m_local);
         dispatch_event(EventType::NODE_UPDATE, &evt_data);
     }
 
@@ -430,7 +434,7 @@ struct ObjectProperties {
     obj::NodeRef shown_node = obj::NodeRef::null();
 
     std::string node_name_str;
-    math::Transform node_transform;
+    math::UniformTransform node_transform;
     obj::NodeOperation node_op;
     float node_op_factor;
 
@@ -464,7 +468,7 @@ struct ObjectProperties {
             } else {
                 /* reset JIC */
                 node_name_str = "";
-                node_transform = math::Transform();
+                node_transform = math::UniformTransform();
                 node_op_factor = 0;
                 node_op = obj::NodeOperation::NONE;
             }
@@ -530,6 +534,7 @@ struct ObjectProperties {
         glm::vec3 rot_euler_degrees = glm::degrees(glm::eulerAngles(node_transform.rot));
 
         /* FIXME: y axis value is initially displayed as -0 for some reason */
+        /* FIXME: cannot rotate well around the y axis */
         ImGui::Text("Rotation:");
         ImGui::SameLine();
         if (ImGui::DragFloat3("##rot", (float *)&rot_euler_degrees, 1, 0, 0, fs, flags)) {
@@ -537,10 +542,9 @@ struct ObjectProperties {
             transform_updated = true;
         }
 
-        /* FIXME: scale < 1 on any axis results in artifacts */
         ImGui::Text("Scale:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##scale", (float *)&node_transform.scale, 0.05, 0, 0, fs, flags))
+        if (ImGui::DragFloat("##scale", (float *)&node_transform.scale, 0.05, SCALE_MIN, SCALE_MAX, fs, flags))
             transform_updated = true;
 
         if (ImGui::IsItemDeactivated())
@@ -601,7 +605,7 @@ struct ObjectProperties {
             .upd_flags = EventDataNodeUpdate::FLAGS_ALL,
 
             .name = node_name_str,
-            .transfom = node_transform,
+            .transform = node_transform,
             .op = node_op,
             .op_factor = node_op_factor,
         };

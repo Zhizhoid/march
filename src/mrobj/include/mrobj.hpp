@@ -60,9 +60,9 @@ struct Node {
     NodeOperation op;
     float op_factor; /* operation smoothing factor */
 
-    math::Transform _transfom;       /* do not access directly */
-    glm::mat4 _model_global;         /* do not access directly */
-    bool _model_global_dirty = true; /* do not access directly; only valid for non-orphan nodes */
+    math::UniformTransform _transform; /* do not access directly */
+    glm::mat4 _model_global;           /* do not access directly */
+    bool _model_global_dirty = true;   /* do not access directly; only valid for non-orphan nodes */
 
     NodeData data;
 
@@ -77,8 +77,8 @@ struct Node {
     Node &operator=(Node &&) = default;
     Node() = default;
 
-    const math::Transform &get_transform() const;
-    void set_transform(const math::Transform &t);
+    const math::UniformTransform &get_transform() const;
+    void set_transform(const math::UniformTransform &ut);
 
     const glm::mat4 &get_model_global();
 };

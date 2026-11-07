@@ -150,7 +150,7 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
     obj::NodeId node_id = obj::create_node(data->node_type, data->node_name);
     obj::NodeRef node(node_id);
     node->op = obj::NodeOperation::UNION; /* union by default */
-    node->set_transform(math::Transform());
+    node->set_transform(math::UniformTransform());
 
     if (data->node_type == obj::NodeType::OBJECT) {
         node->data.object.attr0 = glm::vec4(1, 1, 1, 0); /* FIXME: placeholder */
@@ -182,7 +182,7 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_NAME)
         node->name = data->name;
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_TRANSFORM)
-        node->set_transform(data->transfom);
+        node->set_transform(data->transform);
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_OP)
         node->op = data->op;
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_OP_FACTOR)

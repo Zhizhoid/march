@@ -61,7 +61,7 @@ struct EventDataNodeUpdate {
     uint64_t upd_flags;
 
     std::string_view name;
-    math::Transform transfom;
+    math::UniformTransform transform;
     obj::NodeOperation op;
     float op_factor;
 };

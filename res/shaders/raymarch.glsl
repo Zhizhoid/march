@@ -36,7 +36,7 @@ struct ObjectData {
     uint type;
     uint op;
     float op_factor;
-    /* 4 byte padding */
+    float scale;
     mat4 model_inv;
     vec4 attr0;
 };
@@ -97,16 +97,24 @@ float sdf_object_rounded_box(vec3 p, vec4 attr0) {
 
 /* handles regular objects (not scene_beg/scene_end) */
 float sdf_object(vec3 p, ObjectData obj) {
+    /* scaling must be uniform */
     p = (obj.model_inv * vec4(p, 1.0)).xyz;
+
+    float d;
 
     switch (obj.type) {
     case MR_OBJECT_TYPE_SPHERE:
-        return sdf_object_sphere(p, obj.attr0);
+        d = sdf_object_sphere(p, obj.attr0);
+        break;
     case MR_OBJECT_TYPE_ROUNDED_BOX:
-        return sdf_object_rounded_box(p, obj.attr0);
+        d = sdf_object_rounded_box(p, obj.attr0);
+        break;
     default:
-        return INF;
+        d = INF;
+        break;
     }
+
+    return d * obj.scale;
 }
 
 float do_op(uint op, float a, float b, float k) {

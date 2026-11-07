@@ -3,6 +3,7 @@
 #include <format>
 #include <glm/glm.hpp>
 #include <mrlogs.hpp>
+#include <mrmath.hpp>
 #include <mrobj.hpp>
 
 namespace mr::prot {
@@ -52,7 +53,9 @@ static Status write_node(NodeRef node, CompCtx &ctx) {
     obj.op = match_op(node->op);
     obj.op_factor = node->op_factor;
 
-    obj.model_inv = glm::inverse(node->get_model_global());
+    glm::mat4 model = node->get_model_global();
+    obj.model_inv = glm::inverse(model);
+    obj.scale = math::UniformTransform(model).scale;
 
     if (node->type == NodeType::OBJECT) {
         obj.type = MR_OBJECT_TYPE_ROUNDED_BOX; /* FIXME: placeholder */
