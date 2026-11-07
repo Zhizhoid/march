@@ -52,7 +52,7 @@ static Status write_node(NodeRef node, CompCtx &ctx) {
     obj.pos = vec4(node->pos, 0);
 
     if (node->type == NodeType::OBJECT) {
-        obj.type = MR_OBJECT_TYPE_SPHERE; /* FIXME: placeholder */
+        obj.type = MR_OBJECT_TYPE_ROUNDED_BOX; /* FIXME: placeholder */
         obj.attr0 = node->data.object.attr0;
         return write_obj(obj, ctx);
     }

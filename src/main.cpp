@@ -152,7 +152,7 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
     node->pos = vec3(0, 0, 0);
 
     if (data->node_type == obj::NodeType::OBJECT) {
-        node->data.object.attr0.x = 1; /* FIXME: placeholder */
+        node->data.object.attr0 = glm::vec4(1, 1, 1, 0); /* FIXME: placeholder */
     }
 
     obj::add_child(data->parent_id, node_id, data->prev_child_id);

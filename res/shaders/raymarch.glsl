@@ -265,7 +265,7 @@ void main() {
     }
 #endif /* MR_DEBUG_SHADERS */
 
-    vec3 light_dir = normalize(vec3(-1.0, 1.0, 1.0));
+    vec3 light_dir = normalize(vec3(-0.7, 0.9, 1.0)); /* FIXME: placeholder */
     float light_intensity = 0.5;
 
     float lambertian = max(dot(normal, light_dir), 0.0) * light_intensity;
