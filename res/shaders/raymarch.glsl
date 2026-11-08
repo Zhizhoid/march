@@ -5,6 +5,8 @@
 
 /* shared defines */
 #define MR_SSBO_INDEX_OBJECTS 0
+#define MR_SSBO_INDEX_OUT_SELECTED_NODE_ID 1
+#define MR_SSBO_INDEX_IN_SELECTED_NODE_ID 2
 
 #define MR_OBJECT_TYPE_SCENE_BEG 0
 #define MR_OBJECT_TYPE_SCENE_END 1
@@ -51,7 +53,7 @@ uniform mat4 u_camera_view_inv;
 uniform float u_camera_fovy; /* vertical camera FOV */
 uniform vec4 u_bg_color;
 
-layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly buffer ssbo_objects {
+layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly restrict buffer ssbo_objects {
     ObjectData objects[];
 };
 

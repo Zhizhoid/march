@@ -22,4 +22,12 @@ bool ToggleButton(const char *label, bool active, const ImVec2 &size, bool activ
     return clicked;
 }
 
+glm::vec2 ImVec2_to_vec2(const ImVec2 &imv2) {
+    return glm::vec2(imv2.x, imv2.y);
+}
+
+ImVec2 vec2_to_ImVec2(const glm::vec2 &v2) {
+    return ImVec2(v2.x, v2.y);
+}
+
 } // namespace mr::ui::helpers

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cinttypes>
+#include <cstdint>
 #include <glm/glm.hpp>
 #include <limits>
 #include <mrmath.hpp>
@@ -18,6 +19,8 @@ namespace mr::obj {
 
 using NodeId = uint64_t;
 inline constexpr NodeId NODE_ID_NULL = std::numeric_limits<NodeId>::max();
+inline constexpr uint64_t NODE_ID_MASK_POOL_IDX = 0x00000000FFFFFFFF;
+inline constexpr uint32_t POOL_IDX_NULL = std::numeric_limits<uint32_t>::max();
 
 #define MR_OBJ_FS_NODE_ID "0x%" PRIx64
 
@@ -101,6 +104,16 @@ void clear_root_scene();
 constexpr uint32_t get_gen(NodeId node_id) {
     return (uint32_t)(node_id >> 32);
 }
+
+bool is_valid_pool_idx(uint32_t idx);
+
+/* use with caution */
+constexpr uint32_t get_pool_idx(NodeId node_id) {
+    return (uint32_t)(node_id & NODE_ID_MASK_POOL_IDX);
+}
+
+/* use with caution */
+NodeId get_node_id_by_pool_idx(uint32_t pool_idx);
 
 /* NodeRef and wrappers */
 

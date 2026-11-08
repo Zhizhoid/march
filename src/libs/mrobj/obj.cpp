@@ -1,7 +1,6 @@
 #include <mrobj.hpp>
 
 #include <cstdint>
-#include <limits>
 #include <mrmath.hpp>
 #include <vector>
 
@@ -10,8 +9,6 @@ using namespace glm;
 namespace mr::obj {
 
 constexpr NodeId NODE_POOL_INIT_CAPACITY = 128;
-constexpr uint64_t NODE_ID_MASK_POOL_IDX = 0x00000000FFFFFFFF;
-constexpr uint32_t POOL_IDX_NULL = std::numeric_limits<uint32_t>::max();
 
 struct NodePoolSlot {
     Node node;
@@ -81,10 +78,6 @@ void deinit() {
     pool.deinit();
 }
 
-static constexpr uint32_t get_pool_idx(NodeId node_id) {
-    return (uint32_t)(node_id & NODE_ID_MASK_POOL_IDX);
-}
-
 /* reference may be invalidated, prefer to use NodeRef */
 Node &get_node(NodeId node_id) {
     return pool.slots[get_pool_idx(node_id)].node;
@@ -95,19 +88,27 @@ NodeId get_root_node_id() {
     return root_node_id;
 }
 
+bool is_valid_pool_idx(uint32_t idx) {
+    return idx < pool.slots.size() && pool.slots[idx].occupied;
+}
+
 bool node_exists(NodeId node_id) {
     if (node_id == NODE_ID_NULL)
         return false;
 
     uint32_t idx = get_pool_idx(node_id);
 
-    if (idx >= pool.slots.size())
-        return false;
-
-    if (!pool.slots[idx].occupied)
+    if (!is_valid_pool_idx(idx))
         return false;
 
     return pool.slots[idx].node.id == node_id;
+}
+
+NodeId get_node_id_by_pool_idx(uint32_t idx) {
+    if (!is_valid_pool_idx(idx))
+        return NODE_ID_NULL;
+
+    return pool.slots[idx].node.id;
 }
 
 static NodeId allocate_node_id() {

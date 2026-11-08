@@ -33,8 +33,10 @@ enum class EventType {
     NODE_DELETE,
     NODE_UPDATE,
     VIEWPORT_RENDER,
+    VIEWPORT_SELECT_NODE,
 };
 
+/* TODO: use obj::NodeRef instead of obj::NodeId */
 struct EventDataNodeCreate {
     obj::NodeType node_type;
     std::string_view node_name;
@@ -44,10 +46,12 @@ struct EventDataNodeCreate {
     obj::NodeId out_new_node_id;
 };
 
+/* TODO: use obj::NodeRef instead of obj::NodeId */
 struct EventDataNodeDelete {
     obj::NodeId node_id;
 };
 
+/* TODO: use obj::NodeRef instead of obj::NodeId */
 struct EventDataNodeUpdate {
     // clang-format off
     static constexpr uint64_t FLAG_NAME         = 0x00000001;
@@ -74,6 +78,12 @@ struct EventDataViewportRender {
     float camera_fovy;
 
     RenderTexture2D *out_viewport_texture;
+};
+
+struct EventDataViewportSelectNode {
+    glm::vec2 p;
+
+    obj::NodeRef out_node;
 };
 
 } // namespace mr::ui

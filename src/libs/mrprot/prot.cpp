@@ -8,6 +8,8 @@
 
 namespace mr::prot {
 
+static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
+
 /* TODO: move other "using namespace"'s into namespace {...} */
 using namespace obj;
 using namespace glm;

@@ -126,6 +126,10 @@ void dump(Level level, const char *header, const glm::mat4 &m) {
     log(level, "%s", str.data());
 }
 
+void dump(Level level, const char *header, const glm::vec2 &v) {
+    log(level, "%s\n(%f, %f)", header, v.x, v.y);
+}
+
 void dump(Level level, const char *header, const glm::vec3 &v) {
     log(level, "%s\n(%f, %f, %f)", header, v.x, v.y, v.z);
 }

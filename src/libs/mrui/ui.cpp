@@ -104,6 +104,10 @@ struct ObjectTree {
         }
     }
 
+    void set_selected_node(obj::NodeRef node) {
+        selected_node = node;
+    }
+
   private:
     void handle_shortcuts() {
         /* TODO: maybe this shortcut should be on the main window and not ImGuiInputFlags_RouteGlobal */
@@ -267,15 +271,13 @@ struct Viewport {
         update_proj();
 
         show_render_texture();
-        show_guizmos_and_manipulate();
+        show_guizmos_and_handle_viewport_interaction();
     }
 
   private:
     void update_viewport_resolution() {
         /* TODO: maybe should be multiplied by some dpi factor */
-        ImVec2 im_view_res = ImGui::GetWindowSize();
-        viewport_resolution.x = im_view_res.x;
-        viewport_resolution.y = im_view_res.y;
+        viewport_resolution = helpers::ImVec2_to_vec2(ImGui::GetWindowSize());
     }
 
     void update_proj() {
@@ -306,7 +308,7 @@ struct Viewport {
         }
     }
 
-    void show_guizmos_and_manipulate() {
+    void show_guizmos_and_handle_viewport_interaction() {
         ImVec2 window_pos = ImGui::GetWindowPos();
         ImVec2 window_size = ImGui::GetWindowSize();
 
@@ -318,6 +320,11 @@ struct Viewport {
         if (!show_view_guizmo(window_pos, window_size, is_manipulating_node) && !is_manipulating_node) {
             handle_camera_mouse(window_size);
         }
+
+        /* TODO: maybe not allow selecting if currently moving camera? */
+        /* TODO: maybe make it so that this is executed BEFORE rendering (so gpu could run them in parallel) */
+        if (!ImGuizmo::IsViewManipulateHovered() && !ImGuizmo::IsUsingAny())
+            handle_mouse_node_selection();
 
         view = glm::inverse(camera_transform.to_mat4());
     }
@@ -389,6 +396,8 @@ struct Viewport {
     void handle_camera_mouse(ImVec2 window_size) {
         ImGuiIO &io = ImGui::GetIO();
 
+        /* FIXME: should check if action started while hovering over viewport and not anywhere or over overlapping
+         * window */
         bool is_zooming = io.MouseWheel != 0.0f;
         bool is_panning = io.MouseDown[ImGuiMouseButton_Middle] && io.KeyShift;
         bool is_orbiting = !is_panning && io.MouseDown[ImGuiMouseButton_Middle];
@@ -424,6 +433,28 @@ struct Viewport {
         }
 
         camera_transform.pos = camera_origin + m_rot * glm::vec3(0, 0, camera_length);
+    }
+
+    void handle_mouse_node_selection() {
+        bool clicked =
+            ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+
+        if (!clicked)
+            return;
+
+        ImGuiIO &io = ImGui::GetIO();
+
+        glm::vec2 p = helpers::ImVec2_to_vec2(io.MousePos) - helpers::ImVec2_to_vec2(ImGui::GetWindowPos());
+
+        EventDataViewportSelectNode evt_data = {
+            .p = p,
+            .out_node = obj::NodeRef::null(),
+        };
+
+        dispatch_event(EventType::VIEWPORT_SELECT_NODE, &evt_data);
+
+        /* if clicked on nothing - remove selection */
+        object_tree.set_selected_node(evt_data.out_node);
     }
 };
 

@@ -1,5 +1,3 @@
-#include <cstdint>
-
 #include <mrcommon.hpp>
 #include <mrdiag.hpp>
 #include <mrlogs.hpp>
@@ -13,7 +11,6 @@
 
 #include <glm/glm.hpp>
 
-using namespace glm;
 using namespace mr;
 
 constexpr int MR_INITIAL_SCREEN_W = 800;
@@ -21,9 +18,9 @@ constexpr int MR_INITIAL_SCREEN_H = 450;
 constexpr int MR_TARGET_FPS = 180;
 constexpr int MR_MAX_OBJECTS = 256;
 
-static_assert(sizeof(float) == sizeof(uint32_t), "Expected float to be 32 bits");
-
 /* TODO: add anti-aliasing */
+
+render::Renderer renderer;
 
 static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
     logs::Level level;
@@ -56,20 +53,9 @@ static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
         break;
     }
 
-    std::string format_str = std::string("[raylib] [") + tag + "]" + text;
+    std::string format_str = std::string("[raylib] [") + tag + "] " + text;
 
     logs::vlog(level, format_str.c_str(), args);
-}
-
-render::Renderer renderer;
-
-static void handle_viewport_render(ui::EventDataViewportRender *data) {
-    renderer.flush_objects();
-    renderer.set_render_texture_resolution(data->viewport_width, data->viewport_height);
-    renderer.set_camera(data->camera_view, data->camera_fovy);
-
-    renderer.render();
-    data->out_viewport_texture = &renderer.get_render_texture();
 }
 
 static void handle_node_create(ui::EventDataNodeCreate *data) {
@@ -117,6 +103,20 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
     MR_LOG_DEBUG("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
 }
 
+static void handle_viewport_render(ui::EventDataViewportRender *data) {
+    renderer.flush_objects();
+    renderer.set_render_texture_resolution(data->viewport_width, data->viewport_height);
+    renderer.set_camera(data->camera_view, data->camera_fovy);
+
+    renderer.render();
+    data->out_viewport_texture = &renderer.get_render_texture();
+}
+
+/* depends on rendering data being set during handle_viewport_render */
+static void handle_viewport_select_node(ui::EventDataViewportSelectNode *data) {
+    data->out_node = renderer.select_node(data->p);
+}
+
 static void event_handler_cb(ui::EventType type, void *data) {
     switch (type) {
     case ui::EventType::NODE_CREATE:
@@ -130,6 +130,9 @@ static void event_handler_cb(ui::EventType type, void *data) {
         break;
     case ui::EventType::VIEWPORT_RENDER:
         handle_viewport_render((ui::EventDataViewportRender *)data);
+        break;
+    case ui::EventType::VIEWPORT_SELECT_NODE:
+        handle_viewport_select_node((ui::EventDataViewportSelectNode *)data);
         break;
 
     default:
