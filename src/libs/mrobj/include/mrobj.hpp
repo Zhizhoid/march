@@ -13,8 +13,7 @@
  * BEFORE the object they are applied to
  */
 
-/* TODO: maybe add NodeRef class (a wrapper around NodeId) */
-
+/* TODO: maybe add a struct that owns the objects (to allow multiple tabs, etc.) */
 namespace mr::obj {
 
 using NodeId = uint64_t;

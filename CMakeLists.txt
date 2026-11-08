@@ -28,6 +28,7 @@ add_subdirectory(src/libs/mrui)
 add_subdirectory(src/libs/mrobj)
 add_subdirectory(src/libs/mrprot)
 add_subdirectory(src/libs/mrmath)
+add_subdirectory(src/libs/mrrender)
 
 # main executable
 add_executable(march src/main.cpp)
@@ -42,6 +43,7 @@ target_link_libraries(march PRIVATE
     mrobj
     mrprot
     mrmath
+    mrrender
 
     # external dependencies
     raylib

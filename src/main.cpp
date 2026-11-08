@@ -1,13 +1,11 @@
 #include <cstdint>
-#include <filesystem>
-#include <string_view>
 
 #include <mrcommon.hpp>
 #include <mrdiag.hpp>
 #include <mrlogs.hpp>
 #include <mrmath.hpp>
 #include <mrobj.hpp>
-#include <mrprot.hpp>
+#include <mrrender.hpp>
 #include <mrui.hpp>
 
 #include <raylib.h>
@@ -63,87 +61,15 @@ static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
     logs::vlog(level, format_str.c_str(), args);
 }
 
-/**
- * @brief Resolves a resource path relative to the executable location to an UTF-8 encoded absolute path.
- *
- * @param resource_path
- * @return std::string
- */
-static std::string resolve_resource_path(std::string_view resource_path) {
-    static thread_local std::filesystem::path exec_path = GetApplicationDirectory();
-
-    auto abs_path_u8 = (exec_path / resource_path).u8string();
-    return std::string(reinterpret_cast<const char *>(abs_path_u8.data()));
-}
-
-Shader shader;
-int u_object_count_loc;
-int u_resolution_loc;
-int u_camera_view_inv_loc;
-int u_camera_fovy_loc;
-int u_bg_color_loc;
-unsigned int ssbo_objects;
-RenderTexture2D texture_viewport = {}; /* let texture_viewport.id be 0 initially */
-
-prot::ObjectData objects[MR_MAX_OBJECTS];
-size_t obj_cnt;
-
-static void flush_objects() {
-    std::string error;
-    if (prot::compile(objects, MR_MAX_OBJECTS, obj_cnt, error) == Status::OK) {
-        rlUpdateShaderBuffer(ssbo_objects, objects, sizeof(prot::ObjectData) * obj_cnt, 0);
-        SetShaderValue(shader, u_object_count_loc, &obj_cnt, SHADER_UNIFORM_INT);
-    } else {
-        MR_LOG_ERROR("Failed to compile scene: %s", error.c_str());
-    }
-}
-
-/* TODO: maybe add an option to render in half resolution when something is moving or windows is being resized */
-/* TODO: maybe add an option to only reload the texture if user finished resizing the window */
-static void update_viewport_resolution(int w, int h) {
-    if (w <= 0 || h <= 0)
-        return;
-
-    if (texture_viewport.id != 0 && w == texture_viewport.texture.width && h == texture_viewport.texture.height)
-        return;
-
-    if (texture_viewport.id != 0)
-        UnloadRenderTexture(texture_viewport);
-
-    texture_viewport = LoadRenderTexture(w, h);
-
-    vec2 resolution = vec2(w, h);
-    SetShaderValue(shader, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
-}
-
-static Matrix mat4_to_raylib_matrix(const mat4 &m) {
-    mat4 m_tr = glm::transpose(m);
-    return *(Matrix *)&m_tr;
-}
-
-static void set_camera(const mat4 &view, float fovy) {
-    mat4 view_inv = glm::inverse(view);
-    Matrix m = mat4_to_raylib_matrix(view_inv);
-    SetShaderValueMatrix(shader, u_camera_view_inv_loc, m);
-    SetShaderValue(shader, u_camera_fovy_loc, &fovy, SHADER_UNIFORM_FLOAT);
-}
+render::Renderer renderer;
 
 static void handle_viewport_render(ui::EventDataViewportRender *data) {
-    flush_objects();
-    update_viewport_resolution(data->viewport_width, data->viewport_height);
-    set_camera(data->camera_view, data->camera_fovy);
+    renderer.flush_objects();
+    renderer.set_render_texture_resolution(data->viewport_width, data->viewport_height);
+    renderer.set_camera(data->camera_view, data->camera_fovy);
 
-    BeginTextureMode(texture_viewport);
-
-    BeginShaderMode(shader);
-    ClearBackground(WHITE);
-    rlBindShaderBuffer(ssbo_objects, MR_SSBO_INDEX_OBJECTS);
-    DrawRectangle(0, 0, texture_viewport.texture.width, texture_viewport.texture.height, WHITE);
-    EndShaderMode();
-
-    EndTextureMode();
-
-    data->out_viewport_texture = &texture_viewport;
+    renderer.render();
+    data->out_viewport_texture = &renderer.get_render_texture();
 }
 
 static void handle_node_create(ui::EventDataNodeCreate *data) {
@@ -212,32 +138,28 @@ static void event_handler_cb(ui::EventType type, void *data) {
     }
 }
 
-int main() {
-    MR_LOG_INFO("Starting March! v%s", MARCH_VERSION);
-
+static void init_window() {
     SetTraceLogCallback(raylib_trace_log_func);
-
     SetConfigFlags(FLAG_WINDOW_RESIZABLE); /* TODO: fix rendering while resizing */
     InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "March!");
     SetTargetFPS(MR_TARGET_FPS);
     SetExitKey(KEY_NULL);
+}
+
+static void deinit_window() {
+    CloseWindow();
+}
+
+int main() {
+    MR_LOG_INFO("Starting March! v%s", MARCH_VERSION);
+
+    init_window();
 
     obj::init();
     ui::init();
     diag::init(MR_TARGET_FPS);
 
-    shader = LoadShader(NULL, resolve_resource_path("res/shaders/raymarch.glsl").data());
-
-    u_object_count_loc = GetShaderLocation(shader, "u_object_count");
-    u_resolution_loc = GetShaderLocation(shader, "u_resolution");
-    u_camera_view_inv_loc = GetShaderLocation(shader, "u_camera_view_inv");
-    u_camera_fovy_loc = GetShaderLocation(shader, "u_camera_fovy");
-    u_bg_color_loc = GetShaderLocation(shader, "u_bg_color");
-
-    ssbo_objects = rlLoadShaderBuffer(sizeof(objects), objects, RL_DYNAMIC_DRAW);
-
-    vec4 bg_color = vec4(0.125, 0.125, 0.175, 1);
-    SetShaderValue(shader, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
+    renderer.init(MR_MAX_OBJECTS);
 
     ui::get_state()->to.event_handler_cb = event_handler_cb;
 
@@ -257,12 +179,9 @@ int main() {
     ui::deinit();
     obj::deinit();
 
-    if (texture_viewport.id != 0)
-        UnloadRenderTexture(texture_viewport);
+    renderer.deinit();
 
-    rlUnloadShaderBuffer(ssbo_objects);
-    UnloadShader(shader);
-    CloseWindow();
+    deinit_window();
 
     MR_LOG_INFO("March! v%s stopped successfully", MARCH_VERSION);
 
