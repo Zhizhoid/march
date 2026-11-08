@@ -20,14 +20,14 @@ add_subdirectory(deps/raylib)
 add_subdirectory(deps/glm)
 
 # internal libraries
-add_subdirectory(src/mrcommon)
-add_subdirectory(src/mrlogs)
-add_subdirectory(src/mrdiag)
-add_subdirectory(src/mrimgui)
-add_subdirectory(src/mrui)
-add_subdirectory(src/mrobj)
-add_subdirectory(src/mrprot)
-add_subdirectory(src/mrmath)
+add_subdirectory(src/libs/mrcommon)
+add_subdirectory(src/libs/mrlogs)
+add_subdirectory(src/libs/mrdiag)
+add_subdirectory(src/libs/mrimgui)
+add_subdirectory(src/libs/mrui)
+add_subdirectory(src/libs/mrobj)
+add_subdirectory(src/libs/mrprot)
+add_subdirectory(src/libs/mrmath)
 
 # main executable
 add_executable(march src/main.cpp)
