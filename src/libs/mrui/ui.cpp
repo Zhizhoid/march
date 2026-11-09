@@ -294,6 +294,7 @@ struct Viewport {
             .camera_fovy = camera_fovy,
 
             .out_viewport_texture = NULL,
+            .out_error = "Unknown error",
         };
 
         dispatch_event(EventType::VIEWPORT_RENDER, &evt_data);
@@ -304,7 +305,7 @@ struct Viewport {
             /* TODO: maybe fit differently, so that there is no empth space */
             rlImGuiImageRenderTextureFit(viewport_texture, true);
         } else {
-            ImGui::Text("Viewport texture is not available");
+            ImGui::Text("Viewport texture is not available: %s", evt_data.out_error.c_str());
         }
     }
 

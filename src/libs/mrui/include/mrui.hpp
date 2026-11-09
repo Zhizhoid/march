@@ -78,6 +78,7 @@ struct EventDataViewportRender {
     float camera_fovy;
 
     RenderTexture2D *out_viewport_texture;
+    std::string out_error;
 };
 
 struct EventDataViewportSelectNode {

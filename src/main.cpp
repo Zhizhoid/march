@@ -104,6 +104,12 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
 }
 
 static void handle_viewport_render(ui::EventDataViewportRender *data) {
+    if (renderer.get_status() != render::RendererStatus::OK) {
+        data->out_viewport_texture = NULL;
+        data->out_error = renderer.get_error();
+        return;
+    }
+
     renderer.flush_objects();
     renderer.set_render_texture_resolution(data->viewport_width, data->viewport_height);
     renderer.set_camera(data->camera_view, data->camera_fovy);

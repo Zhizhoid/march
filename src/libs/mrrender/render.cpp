@@ -4,9 +4,11 @@
 #include <cstdint>
 #include <filesystem>
 #include <glm/glm.hpp>
+#include <mrcommon.hpp>
 #include <mrlogs.hpp>
 #include <mrobj.hpp>
 #include <mrprot.hpp>
+#include <mrshpp.hpp>
 #include <raylib.h>
 #include <rlgl.h>
 #include <string>
@@ -14,6 +16,14 @@
 #include <type_traits>
 
 namespace mr::render {
+
+static constexpr std::array includes{
+    std::pair{"defines.h.glsl", "res/shaders/defines.h.glsl"},
+    std::pair{"dispatch_sdf.c.glsl", "res/shaders/dispatch_sdf.c.glsl"},
+    std::pair{"dispatch_sdf.h.glsl", "res/shaders/dispatch_sdf.h.glsl"},
+    std::pair{"raymarch.c.glsl", "res/shaders/raymarch.c.glsl"},
+    std::pair{"raymarch.h.glsl", "res/shaders/raymarch.h.glsl"},
+};
 
 /* TODO: add a lib for interacting with file system and move this there */
 /**
@@ -29,30 +39,89 @@ static std::string resolve_resource_path(std::string_view resource_path) {
     return std::string(reinterpret_cast<const char *>(abs_path_u8.data()));
 }
 
-void Renderer::init_shader_render() {
-    shader_render = LoadShader(NULL, resolve_resource_path("res/shaders/raymarch.glsl").data());
+static Status get_shader_code(std::string &shader_code, std::string_view shader_rpath, std::string &error) {
+    Status ret = Status::OK;
+    std::vector<char *> loaded_includes;
+    shpp::IncludeMap im;
+
+    for (const auto &[include_key, include_rpath] : includes) {
+        char *text = LoadFileText(resolve_resource_path(include_rpath).c_str());
+
+        if (text == NULL) {
+            MR_LOG_ERROR("Failed to load include file: %s", include_rpath);
+            continue;
+        }
+
+        loaded_includes.push_back(text);
+        im.add_sv(include_key, text);
+    }
+
+    char *initial_code = LoadFileText(resolve_resource_path(shader_rpath).c_str());
+
+    if (Status::ERROR == shpp::preprocess_str(shader_code, initial_code, im, error))
+        ret = Status::ERROR;
+
+    UnloadFileText(initial_code);
+
+    for (char *text : loaded_includes) {
+        UnloadFileText(text);
+    }
+
+    return ret;
+}
+
+Status Renderer::init_shader_render(std::string &error) {
+    std::string shader_code;
+    if (get_shader_code(shader_code, "res/shaders/render.glsl", error) != Status::OK) {
+        error = std::format("Failed to compile the render shader: {}", error);
+        MR_LOG_ERROR("%s", error.c_str());
+        return Status::ERROR;
+    }
+
+    shader_render = LoadShaderFromMemory(NULL, shader_code.c_str());
 
     u_object_count_loc = GetShaderLocation(shader_render, "u_object_count");
     u_resolution_loc = GetShaderLocation(shader_render, "u_resolution");
     u_camera_view_inv_loc = GetShaderLocation(shader_render, "u_camera_view_inv");
     u_camera_fovy_loc = GetShaderLocation(shader_render, "u_camera_fovy");
     u_bg_color_loc = GetShaderLocation(shader_render, "u_bg_color");
+
+    glm::vec4 bg_color = glm::vec4(0.125, 0.125, 0.175, 1); /* TODO: maybe make configurable */
+    SetShaderValue(shader_render, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
+
+    return Status::OK;
 }
 
-void Renderer::init_shader_compute() {
-    char *shader_str = LoadFileText(resolve_resource_path("res/shaders/compute_select_node.glsl").c_str());
+Status Renderer::init_shader_compute(std::string &error) {
+    std::string shader_code;
+    if (get_shader_code(shader_code, "res/shaders/compute_select_node.glsl", error) != Status::OK) {
+        error = std::format("Failed to compile the compute shader: {}", error);
+        MR_LOG_ERROR("%s", error.c_str());
+        return Status::ERROR;
+    }
 
-    compute_shader = rlLoadShader(shader_str, RL_COMPUTE_SHADER);
+    compute_shader = rlLoadShader(shader_code.data(), RL_COMPUTE_SHADER);
     compute_program = rlLoadShaderProgramCompute(compute_shader);
 
-    UnloadFileText(shader_str);
+    return Status::OK;
 }
 
 void Renderer::init(size_t max_object_count) {
+    bool ok = true;
+
     objects.resize(max_object_count);
 
-    init_shader_render();
-    init_shader_compute();
+    shader_render = {};
+    compute_shader = 0;
+    compute_program = 0;
+
+    if (init_shader_render(status_error) != Status::OK) {
+        ok = false;
+        status = RendererStatus::INVALID_SHADERS;
+    } else if (init_shader_compute(status_error) != Status::OK) {
+        ok = false;
+        status = RendererStatus::INVALID_SHADERS;
+    }
 
     ssbo_objects = rlLoadShaderBuffer(sizeof(prot::ObjectData) * objects.size(), objects.data(), RL_DYNAMIC_DRAW);
     rlBindShaderBuffer(ssbo_objects, MR_SSBO_INDEX_OBJECTS);
@@ -63,8 +132,9 @@ void Renderer::init(size_t max_object_count) {
 
     render_texture = {}; /* let render_texture.id be 0 initially */
 
-    glm::vec4 bg_color = glm::vec4(0.125, 0.125, 0.175, 1); /* TODO: maybe make configurable */
-    SetShaderValue(shader_render, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
+    if (ok) {
+        status = RendererStatus::OK;
+    }
 }
 
 void Renderer::deinit() {
@@ -74,9 +144,12 @@ void Renderer::deinit() {
     rlUnloadShaderBuffer(ssbo_objects);
     rlUnloadShaderBuffer(ssbo_out_selected_node_id);
 
-    UnloadShader(shader_render);
-    rlUnloadShader(compute_shader);
-    rlUnloadShaderProgram(compute_program);
+    if (shader_render.id != 0)
+        UnloadShader(shader_render);
+    if (compute_shader != 0)
+        rlUnloadShader(compute_shader);
+    if (compute_program != 0)
+        rlUnloadShaderProgram(compute_program);
 
     objects.clear();
     objects.shrink_to_fit();
@@ -157,6 +230,14 @@ obj::NodeRef Renderer::select_node(glm::vec2 p) {
 
     /* get_node_id_by_pool_idx validates pool_idx */
     return obj::NodeRef(obj::get_node_id_by_pool_idx(selected_node_id));
+}
+
+RendererStatus Renderer::get_status() {
+    return status;
+}
+
+std::string Renderer::get_error() {
+    return status_error;
 }
 
 } // namespace mr::render

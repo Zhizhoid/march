@@ -8,6 +8,12 @@
 
 namespace mr::render {
 
+enum class RendererStatus {
+    UNINITIALIZED = 0,
+    OK,
+    INVALID_SHADERS,
+};
+
 class Renderer {
   public:
     /* prohibit copying since Renderer owns resources */
@@ -29,7 +35,13 @@ class Renderer {
 
     obj::NodeRef select_node(glm::vec2 p);
 
+    RendererStatus get_status();
+    std::string get_error();
+
   private:
+    RendererStatus status = RendererStatus::UNINITIALIZED;
+    std::string status_error = "Renderer is not initialized";
+
     std::vector<prot::ObjectData> objects;
     uint32_t selected_node_id; /* actually pool_idx */
 
@@ -49,8 +61,8 @@ class Renderer {
 
     RenderTexture2D render_texture;
 
-    void init_shader_render();
-    void init_shader_compute();
+    Status init_shader_render(std::string &error);
+    Status init_shader_compute(std::string &error);
 };
 
 } // namespace mr::render
