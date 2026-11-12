@@ -1,6 +1,6 @@
 #pragma once
 
-#include "defines.h.glsl"
+#include "common.h.glsl"
 #include "dispatch_sdf.h.glsl"
 
 /* TODO: maybe add other smooth min functions */

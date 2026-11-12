@@ -2,7 +2,7 @@
 
 /* TODO: namespace all names */
 
-#include "defines.h.glsl"
+#include "common.h.glsl"
 
 struct ObjectData {
     uint type;
