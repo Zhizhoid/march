@@ -1,3 +1,5 @@
+#pragma once
+
 /* TODO: inject MR_DEBUG_SHADERS before compilation */
 // #define MR_DEBUG_SHADERS
 

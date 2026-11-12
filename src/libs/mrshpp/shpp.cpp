@@ -1,12 +1,15 @@
-#include <cctype>
-#include <format>
 #include <mrshpp.hpp>
 
+#include <cctype>
+#include <format>
 #include <mrcommon.hpp>
-#include <spanstream>
+#include <mrlogs.hpp>
 #include <sstream>
+#include <stack>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 
 #define MR_SHPP_CONST_STRLEN(s) (sizeof(s) - 1)
 
@@ -16,6 +19,7 @@ enum class LineType {
     MALFORMED = 0,
     REGULAR,
     INCLUDE,
+    PRAGMA_ONCE,
 };
 
 Status IncludeMap::add_sv(const std::string &key, std::string_view str) {
@@ -32,26 +36,7 @@ static inline void skip_whitespace(size_t &i, const std::string_view &line) {
         i++;
 }
 
-static LineType parse_line(std::string_view line, std::string &include_key, std::string &error) {
-    size_t i = 0;
-
-    skip_whitespace(i, line);
-
-    if (i == line.size() || line[i] != '#') {
-        return LineType::REGULAR;
-    }
-
-    i++;
-
-    skip_whitespace(i, line);
-
-    if (!line.substr(i).starts_with("include"))
-        return LineType::REGULAR;
-
-    i += MR_SHPP_CONST_STRLEN("include");
-
-    skip_whitespace(i, line);
-
+static LineType parse_include(size_t &i, std::string_view line, std::string &include_key, std::string &error) {
     if (i == line.size() || line[i] != '"') {
         error = std::format("Expected '\"' at '{}'", line.substr(i));
         return LineType::MALFORMED;
@@ -59,11 +44,9 @@ static LineType parse_line(std::string_view line, std::string &include_key, std:
 
     i++;
 
-    size_t end_quote_pos = i;
-    while (end_quote_pos < line.size() && line[end_quote_pos] != '"')
-        end_quote_pos++;
+    size_t end_quote_pos = line.find_first_of('"', i);
 
-    if (end_quote_pos == line.size()) {
+    if (end_quote_pos == std::string_view::npos) {
         error = std::format("Missing ending quote");
         return LineType::MALFORMED;
     }
@@ -80,31 +63,118 @@ static LineType parse_line(std::string_view line, std::string &include_key, std:
     return LineType::INCLUDE;
 }
 
-static Status insert_include(std::ostream &fout, IncludeMap &im, const std::string &include_key, size_t line_idx,
-                             std::string &error) {
-    /*  */
-    if (!im._kvs.contains(include_key)) {
+static LineType parse_pragma(size_t &i, std::string_view line, std::string &error) {
+    if (i == line.size()) {
+        error = std::format("Unexpected end of line at '{}'", line.substr(i));
+        return LineType::MALFORMED;
+    }
+
+    if (line.substr(i).starts_with("once")) {
+        i += MR_SHPP_CONST_STRLEN("once");
+
+        if (i < line.size() && !std::isspace(line[i]))
+            return LineType::REGULAR;
+
+        /* ignoring everyghing after "once" */
+        return LineType::PRAGMA_ONCE;
+    }
+
+    return LineType::REGULAR;
+}
+
+static LineType parse_line(std::string_view line, std::string &include_key, std::string &error) {
+    size_t i = 0;
+
+    skip_whitespace(i, line);
+
+    if (i == line.size() || line[i] != '#') {
+        return LineType::REGULAR;
+    }
+
+    i++;
+
+    skip_whitespace(i, line);
+
+    if (line.substr(i).starts_with("include")) {
+        i += MR_SHPP_CONST_STRLEN("include");
+        skip_whitespace(i, line);
+
+        return parse_include(i, line, include_key, error);
+    }
+
+    if (line.substr(i).starts_with("pragma")) {
+        i += MR_SHPP_CONST_STRLEN("pragma");
+
+        if (i < line.size() && !std::isspace(line[i]))
+            return LineType::REGULAR;
+
+        skip_whitespace(i, line);
+
+        return parse_pragma(i, line, error);
+    }
+
+    return LineType::REGULAR;
+}
+
+struct StackElem {
+    std::string key;
+    std::string_view text;
+    size_t line_idx;
+};
+
+struct PreprocCtx {
+    std::ostream &fout;
+    IncludeMap &im;
+    std::stack<StackElem> st;
+
+    /* keys that should be ignored because "#pragma once" has been encountered in them */
+    std::unordered_set<std::string> reserved_keys;
+};
+
+static Status handle_include(const std::string &include_key, PreprocCtx &ctx, std::string &error) {
+    if (!ctx.im._kvs.contains(include_key)) {
         error = std::format("Unknown include key: \"{}\"", include_key);
         return Status::ERROR;
     }
 
-    fout << im._kvs[include_key] << "\n";
+    if (ctx.reserved_keys.contains(include_key)) {
+        ctx.fout << "#line 1" << "\n";
+        return Status::OK;
+    }
 
-    /* #line is 1-based */
-    fout << "#line " << line_idx + 2 << "\n";
+    ctx.st.push({include_key, ctx.im._kvs[include_key], 0});
+
     return Status::OK;
 }
 
-static Status preprocess(std::ostream &fout, std::istream &fin, IncludeMap &im, std::string &error) {
-    std::string line;
-    size_t line_idx = 0;
+static Status preprocess(std::ostream &fout, std::string_view sin, IncludeMap &im, std::string &error,
+                         std::string own_key) {
+    PreprocCtx ctx{fout, im, {}, {}};
 
-    while (std::getline(fin, line)) {
+    ctx.st.push({own_key, sin, 0});
+
+    while (!ctx.st.empty()) {
+        auto &[key, text, line_idx] = ctx.st.top();
+
+        size_t line_end_idx = text.find_first_of('\n');
+        std::string_view line = text.substr(0, line_end_idx);
+
+        if (text.size() == 0) {
+            ctx.st.pop();
+
+            if (!ctx.st.empty()) {
+                /* #line is 1-based */
+                fout << "#line " << ctx.st.top().line_idx + 2 << "\n";
+            }
+
+            continue;
+        }
+
         std::string include_key, line_error;
 
         switch (parse_line(line, include_key, error)) {
         case LineType::MALFORMED:
-            error = std::format("Parse error at line {}: {}: ", line_idx, line_error);
+            error = std::format("Parse error in file \"{}\" at line {}: {}: ", key, line_idx, line_error);
             return Status::ERROR;
 
         case LineType::REGULAR:
@@ -112,25 +182,33 @@ static Status preprocess(std::ostream &fout, std::istream &fin, IncludeMap &im, 
             break;
 
         case LineType::INCLUDE:
-            if (insert_include(fout, im, include_key, line_idx, line_error) != Status::OK) {
-                error = std::format("Error at line {}: {}", line_idx, line_error);
+            if (handle_include(include_key, ctx, line_error) != Status::OK) {
+                error = std::format("Error in file \"{}\" at line {}: {}", key, line_idx, line_error);
                 return Status::ERROR;
             }
+            break;
 
+        case LineType::PRAGMA_ONCE:
+            ctx.reserved_keys.insert(key);
             break;
         }
 
+        size_t new_line_start_idx = line_end_idx;
+        if (new_line_start_idx != std::string_view::npos)
+            new_line_start_idx++;
+
+        text = text.substr(new_line_start_idx);
         line_idx++;
     }
 
     return Status::OK;
 }
 
-Status preprocess_str(std::string &sout, std::string_view sin, IncludeMap &im, std::string &error) {
-    std::ispanstream fin(sin);
+Status preprocess_str(std::string &sout, std::string_view sin, IncludeMap &im, std::string_view own_key,
+                      std::string &error) {
     std::stringstream fout;
 
-    Status ret = preprocess(fout, fin, im, error);
+    Status ret = preprocess(fout, sin, im, error, std::string(own_key));
 
     if (ret == Status::OK)
         sout = fout.str();

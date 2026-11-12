@@ -1,7 +1,6 @@
 #version 430 core
 
 /* TODO: namespace all names */
-/* TODO: implement #include guards */
 
 #include "defines.h.glsl"
 
@@ -28,7 +27,6 @@ layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly restrict buffer ssbo_ob
     ObjectData objects[];
 };
 
-#include "dispatch_sdf.h.glsl"
 #include "raymarch.h.glsl"
 
 #ifdef MR_DEBUG_SHADERS
@@ -85,5 +83,4 @@ void main() {
     out_color = vec4(vec3(lambertian), 1);
 }
 
-#include "dispatch_sdf.c.glsl"
 #include "raymarch.c.glsl"

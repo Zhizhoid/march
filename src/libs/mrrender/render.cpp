@@ -39,7 +39,8 @@ static std::string resolve_resource_path(std::string_view resource_path) {
     return std::string(reinterpret_cast<const char *>(abs_path_u8.data()));
 }
 
-static Status get_shader_code(std::string &shader_code, std::string_view shader_rpath, std::string &error) {
+static Status get_shader_code(std::string &shader_code, std::string_view shader_rpath, std::string_view shader_key,
+                              std::string &error) {
     Status ret = Status::OK;
     std::vector<char *> loaded_includes;
     shpp::IncludeMap im;
@@ -58,7 +59,7 @@ static Status get_shader_code(std::string &shader_code, std::string_view shader_
 
     char *initial_code = LoadFileText(resolve_resource_path(shader_rpath).c_str());
 
-    if (Status::ERROR == shpp::preprocess_str(shader_code, initial_code, im, error))
+    if (Status::ERROR == shpp::preprocess_str(shader_code, initial_code, im, shader_key, error))
         ret = Status::ERROR;
 
     UnloadFileText(initial_code);
@@ -72,7 +73,7 @@ static Status get_shader_code(std::string &shader_code, std::string_view shader_
 
 Status Renderer::init_shader_render(std::string &error) {
     std::string shader_code;
-    if (get_shader_code(shader_code, "res/shaders/render.glsl", error) != Status::OK) {
+    if (get_shader_code(shader_code, "res/shaders/render.glsl", "render.glsl", error) != Status::OK) {
         error = std::format("Failed to compile the render shader: {}", error);
         MR_LOG_ERROR("%s", error.c_str());
         return Status::ERROR;
@@ -94,7 +95,8 @@ Status Renderer::init_shader_render(std::string &error) {
 
 Status Renderer::init_shader_compute(std::string &error) {
     std::string shader_code;
-    if (get_shader_code(shader_code, "res/shaders/compute_select_node.glsl", error) != Status::OK) {
+    if (get_shader_code(shader_code, "res/shaders/compute_select_node.glsl", "compute_select_node.glsl", error) !=
+        Status::OK) {
         error = std::format("Failed to compile the compute shader: {}", error);
         MR_LOG_ERROR("%s", error.c_str());
         return Status::ERROR;

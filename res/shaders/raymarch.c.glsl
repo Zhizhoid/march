@@ -1,3 +1,8 @@
+#pragma once
+
+#include "defines.h.glsl"
+#include "dispatch_sdf.h.glsl"
+
 /* TODO: maybe add other smooth min functions */
 
 /* quadratic polynomial */
@@ -136,3 +141,5 @@ vec3 estimate_normal(vec3 p) {
         sdf_root(vec3(p.x, p.y, p.z + e)) - sdf_root(vec3(p.x, p.y, p.z - e))
     ));
 }
+
+#include "dispatch_sdf.c.glsl"
