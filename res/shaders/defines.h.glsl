@@ -33,3 +33,7 @@ const float EPSILON_TINY = 1e-20;
 
 const int MAX_MARCHING_STEPS = 128;
 const float MARCHING_END = 1000.0;
+
+#ifdef MR_DEBUG_SHADERS
+bool err_flag = false;
+#endif /* MR_DEBUG_SHADERS */

@@ -51,10 +51,6 @@ float do_op(uint op, float a, float b, float k) {
 
 float dstack[MR_MAX_SCENE_DEPTH];
 
-#ifdef MR_DEBUG_SHADERS
-bool err_flag = false;
-#endif /* MR_DEBUG_SHADERS */
-
 /* may set error if MR_DEBUG_SHADERS is defined */
 float sdf_root(vec3 p) {
     int stack_frame = 0;

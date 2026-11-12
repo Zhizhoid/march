@@ -164,7 +164,7 @@ static Status preprocess(std::ostream &fout, std::string_view sin, IncludeMap &i
 
             if (!ctx.st.empty()) {
                 /* #line is 1-based */
-                fout << "#line " << ctx.st.top().line_idx + 2 << "\n";
+                fout << "#line " << ctx.st.top().line_idx + 1 << "\n";
             }
 
             continue;
