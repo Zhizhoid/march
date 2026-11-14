@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common.h.glsl"
+#include "assert.h.glsl"
 #include "dispatch_sdf.h.glsl"
 
 /* TODO: maybe add other smooth min functions */
@@ -61,25 +62,13 @@ float sdf_root(vec3 p) {
 
         switch (obj.type) {
         case MR_OBJECT_TYPE_SCENE_BEG:
-#ifdef MR_DEBUG_SHADERS
-            if (stack_frame == MR_MAX_SCENE_DEPTH - 1) {
-                /* scene depth limit exceeded */
-                err_flag = true;
-                return INF;
-            }
-#endif /* MR_DEBUG_SHADERS */
+            MR_ASSERT(stack_frame < MR_MAX_SCENE_DEPTH - 1, INF); /* if false: scene depth limit exceeded */
 
             stack_frame++;
             dstack[stack_frame] = INF;
             break;
         case MR_OBJECT_TYPE_SCENE_END:
-#ifdef MR_DEBUG_SHADERS
-            if (stack_frame == 0) {
-                /* invalid object buffer */
-                err_flag = true;
-                return INF;
-            }
-#endif /* MR_DEBUG_SHADERS */
+            MR_ASSERT(stack_frame > 0, INF); /* if false: invalid object buffer */
 
             stack_frame--;
             dstack[stack_frame] = do_op(obj.op, dstack[stack_frame], dstack[stack_frame + 1], obj.op_factor);
@@ -89,13 +78,7 @@ float sdf_root(vec3 p) {
         }
     }
 
-#ifdef MR_DEBUG_SHADERS
-    if (stack_frame != 0) {
-        /* there are less scene_end's the scene_beg's */
-        err_flag = true;
-        return INF;
-    }
-#endif /* MR_DEBUG_SHADERS */
+    MR_ASSERT(stack_frame == 0, INF); /* if false: there are less scene_end's the scene_beg's */
 
     return dstack[0];
 }
@@ -106,10 +89,7 @@ float march_ray(vec3 eye_pos, vec3 ray_dir, out bool hit) {
 
     for (int i = 0; i < MAX_MARCHING_STEPS; i++) {
         float dist = sdf_root(eye_pos + ray_dir * depth);
-
-#ifdef MR_DEBUG_SHADERS
-        if (err_flag) return INF;
-#endif /* MR_DEBUG_SHADERS */
+        MR_PROPAGATE_ASSERT(INF);
 
         if (dist < EPSILON_RAYMARCH_DIST) {
             hit = true;

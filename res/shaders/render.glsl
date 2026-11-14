@@ -3,6 +3,7 @@
 /* TODO: namespace all names */
 
 #include "common.h.glsl"
+#include "assert.h.glsl"
 
 struct ObjectData {
     uint type;
@@ -29,13 +30,6 @@ layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly restrict buffer ssbo_ob
 
 #include "raymarch.h.glsl"
 
-#ifdef MR_DEBUG_SHADERS
-vec4 get_err_color(vec2 uv_centered) {
-    float x = clamp(sign(uv_centered.x * uv_centered.y), 0.0, 1.0);
-    return vec4(x, 0.0, x, 1);
-}
-#endif /* MR_DEBUG_SHADERS */
-
 void main() {
     vec2 uv = gl_FragCoord.xy / u_resolution.y;
 
@@ -52,13 +46,7 @@ void main() {
 
     bool hit;
     float depth = march_ray(eye_pos, ray_dir, hit);
-
-#ifdef MR_DEBUG_SHADERS
-    if (err_flag) {
-        out_color = get_err_color(uv_centered);
-        return;
-    }
-#endif /* MR_DEBUG_SHADERS */
+    MR_ASSERT_CATCH_COLOR_RET(uv_centered, out_color);
 
     if (!hit) {
         out_color = u_bg_color;
@@ -67,13 +55,7 @@ void main() {
 
     vec3 p = eye_pos + ray_dir * depth; /* surface point */
     vec3 normal = estimate_normal(p);
-
-#ifdef MR_DEBUG_SHADERS
-    if (err_flag) {
-        out_color = get_err_color(uv_centered);
-        return;
-    }
-#endif /* MR_DEBUG_SHADERS */
+    MR_ASSERT_CATCH_COLOR_RET(uv_centered, out_color);
 
     vec3 light_dir = normalize(vec3(-0.7, 0.9, 1.0)); /* FIXME: placeholder */
     float light_intensity = 0.5;

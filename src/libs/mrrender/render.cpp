@@ -19,6 +19,7 @@ namespace mr::render {
 
 static constexpr std::array includes{
     std::pair{"common.h.glsl", "res/shaders/common.h.glsl"},
+    std::pair{"assert.h.glsl", "res/shaders/assert.h.glsl"},
     std::pair{"dispatch_sdf.c.glsl", "res/shaders/dispatch_sdf.c.glsl"},
     std::pair{"dispatch_sdf.h.glsl", "res/shaders/dispatch_sdf.h.glsl"},
     std::pair{"raymarch.c.glsl", "res/shaders/raymarch.c.glsl"},
