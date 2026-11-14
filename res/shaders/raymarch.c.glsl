@@ -51,17 +51,17 @@ float do_op(uint op, float a, float b, float k) {
 
 float union_sdf_nid(float a, float b, float k, uint a_nid, uint b_nid, out uint out_nid) {
     out_nid = (a <= b ? a_nid : b_nid);
-    return smin(a, b, k);
+    return union_sdf(a, b, k);
 }
 
 float intersect_sdf_nid(float a, float b, float k, uint a_nid, uint b_nid, out uint out_nid) {
     out_nid = a_nid;
-    return -smin(-a, -b, k);
+    return intersect_sdf(a, b, k);
 }
 
 float subtract_sdf_nid(float a, float b, float k, uint a_nid, uint b_nid, out uint out_nid) {
     out_nid = a_nid;
-    return -smin(-a, b, k);
+    return subtract_sdf(a, b, k);
 }
 
 float do_op_nid(uint op, float a, float b, float k, uint a_nid, uint b_nid, out uint out_nid) {
