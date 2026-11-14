@@ -19,6 +19,7 @@ constexpr int MR_TARGET_FPS = 180;
 constexpr int MR_MAX_OBJECTS = 256;
 
 /* TODO: add anti-aliasing */
+/* TODO: add tests */
 
 render::Renderer renderer;
 

@@ -1,6 +1,7 @@
 #version 430 core
 
 /* TODO: namespace all names */
+/* TODO: show outline around selected object */
 
 #include "common.h.glsl"
 
