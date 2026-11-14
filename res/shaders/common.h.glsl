@@ -5,8 +5,8 @@
 
 /* shared defines */
 #define MR_SSBO_INDEX_OBJECTS 0
-#define MR_SSBO_INDEX_OUT_SELECTED_NODE_ID 1
-#define MR_SSBO_INDEX_IN_SELECTED_NODE_ID 2
+#define MR_SSBO_INDEX_OUT_SELECTED_NID 1
+#define MR_SSBO_INDEX_IN_SELECTED_NID 2
 
 #define MR_OBJECT_TYPE_SCENE_BEG 0
 #define MR_OBJECT_TYPE_SCENE_END 1
@@ -33,3 +33,17 @@ const float EPSILON_TINY = 1e-20;
 
 const int MAX_MARCHING_STEPS = 128;
 const float MARCHING_END = 1000.0;
+
+#define MR_NID_NULL             0xFFFFFFFFu
+#define MR_NID_ERRCODE_ASSERT   (0xFFFFFFFFu - 1)
+
+struct ObjectData {
+    uint type;
+    uint op;
+    float op_factor;
+    float scale;
+    mat4 model_inv;
+    vec4 attr0;
+    uint nid;
+    /* 12 bytes padding */
+};

@@ -59,6 +59,8 @@ static Status write_node(NodeRef node, CompCtx &ctx) {
     obj.model_inv = glm::inverse(model);
     obj.scale = math::UniformTransform(model).scale;
 
+    obj.nid = get_pool_idx(node->id);
+
     if (node->type == NodeType::OBJECT) {
         obj.type = MR_OBJECT_TYPE_ROUNDED_BOX; /* FIXME: placeholder */
         obj.attr0 = node->data.object.attr0;

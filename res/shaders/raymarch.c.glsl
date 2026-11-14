@@ -6,10 +6,19 @@
 
 /* TODO: maybe add other smooth min functions */
 
+/* handles regular objects (not scene_beg/scene_end) */
+float sdf_object(vec3 p, ObjectData obj) {
+    /* scaling must be uniform */
+    p = (obj.model_inv * vec4(p, 1.0)).xyz;
+
+    float d = dispatch_sdf(p, obj.type, obj.attr0);
+
+    return d * obj.scale;
+}
+
 /* quadratic polynomial */
 /* near-zero k results in non-smooth min */
-float smin(float a, float b, float k)
-{
+float smin(float a, float b, float k) {
     k *= 4.0;
     float h = max(k-abs(a-b), 0.0) / max(k, EPSILON_TINY);
     return min(a,b) - h * h * k * (1.0 / 4.0);
@@ -27,16 +36,6 @@ float subtract_sdf(float a, float b, float k) {
     return -smin(-a, b, k);
 }
 
-/* handles regular objects (not scene_beg/scene_end) */
-float sdf_object(vec3 p, ObjectData obj) {
-    /* scaling must be uniform */
-    p = (obj.model_inv * vec4(p, 1.0)).xyz;
-
-    float d = dispatch_sdf(p, obj.type, obj.attr0);
-
-    return d * obj.scale;
-}
-
 float do_op(uint op, float a, float b, float k) {
     switch (op) {
     case MR_OBJECT_OP_NONE:
@@ -47,6 +46,35 @@ float do_op(uint op, float a, float b, float k) {
         return intersect_sdf(a, b, k);
     case MR_OBJECT_OP_SUBTRACT:
         return subtract_sdf(a, b, k);
+    }
+}
+
+float union_sdf_nid(float a, float b, float k, uint a_nid, uint b_nid, out uint out_nid) {
+    out_nid = (a <= b ? a_nid : b_nid);
+    return smin(a, b, k);
+}
+
+float intersect_sdf_nid(float a, float b, float k, uint a_nid, uint b_nid, out uint out_nid) {
+    out_nid = a_nid;
+    return -smin(-a, -b, k);
+}
+
+float subtract_sdf_nid(float a, float b, float k, uint a_nid, uint b_nid, out uint out_nid) {
+    out_nid = a_nid;
+    return -smin(-a, b, k);
+}
+
+float do_op_nid(uint op, float a, float b, float k, uint a_nid, uint b_nid, out uint out_nid) {
+    switch (op) {
+    case MR_OBJECT_OP_NONE:
+        out_nid = a_nid;
+        return a;
+    case MR_OBJECT_OP_UNION:
+        return union_sdf_nid(a, b, k, a_nid, b_nid, out_nid);
+    case MR_OBJECT_OP_INTERSECT:
+        return intersect_sdf_nid(a, b, k, a_nid, b_nid, out_nid);
+    case MR_OBJECT_OP_SUBTRACT:
+        return subtract_sdf_nid(a, b, k, a_nid, b_nid, out_nid);
     }
 }
 
@@ -81,6 +109,43 @@ float sdf_root(vec3 p) {
     MR_ASSERT(stack_frame == 0, INF); /* if false: there are less scene_end's the scene_beg's */
 
     return dstack[0];
+}
+
+uint nidstack[MR_MAX_SCENE_DEPTH];
+
+/* may set error if MR_DEBUG_SHADERS is defined */
+uint get_nid(vec3 p) {
+    int stack_frame = 0;
+    dstack[0] = INF;
+    nidstack[0] = MR_NID_NULL;
+
+    for (int i = 0; i < u_object_count; i++) {
+        ObjectData obj = objects[i];
+
+        switch (obj.type) {
+        case MR_OBJECT_TYPE_SCENE_BEG:
+            MR_ASSERT(stack_frame < MR_MAX_SCENE_DEPTH - 1, MR_NID_NULL); /* if false: scene depth limit exceeded */
+
+            stack_frame++;
+            dstack[stack_frame] = INF;
+            nidstack[stack_frame] = MR_NID_NULL;
+            break;
+        case MR_OBJECT_TYPE_SCENE_END:
+            MR_ASSERT(stack_frame > 0, MR_NID_NULL); /* if false: invalid object buffer */
+
+            stack_frame--;
+            dstack[stack_frame] = do_op_nid(obj.op, dstack[stack_frame], dstack[stack_frame + 1], obj.op_factor,
+                    nidstack[stack_frame], nidstack[stack_frame + 1], nidstack[stack_frame]);
+            break;
+        default:
+            dstack[stack_frame] = do_op_nid(obj.op, dstack[stack_frame], sdf_object(p, obj), obj.op_factor,
+                    nidstack[stack_frame], obj.nid, nidstack[stack_frame]);
+        }
+    }
+
+    MR_ASSERT(stack_frame == 0, MR_NID_NULL); /* if false: there are less scene_end's the scene_beg's */
+
+    return nidstack[0];
 }
 
 /* may set error if MR_DEBUG_SHADERS is defined */

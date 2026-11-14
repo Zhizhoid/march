@@ -43,7 +43,7 @@ class Renderer {
     std::string status_error = "Renderer is not initialized";
 
     std::vector<prot::ObjectData> objects;
-    uint32_t selected_node_id; /* actually pool_idx */
+    uint32_t selected_nid; /* actually pool_idx */
 
     Shader shader_render;
     unsigned int compute_shader;
@@ -56,8 +56,15 @@ class Renderer {
     int u_camera_fovy_loc;
     int u_bg_color_loc;
 
+    /* FIXME: placeholder */
+    int compute_u_object_count_loc;
+    int compute_u_resolution_loc;
+    int compute_u_camera_view_inv_loc;
+    int compute_u_camera_fovy_loc;
+    int compute_u_query_screen_point_loc;
+
     unsigned int ssbo_objects;
-    unsigned int ssbo_out_selected_node_id;
+    unsigned int ssbo_out_selected_nid;
 
     RenderTexture2D render_texture;
 

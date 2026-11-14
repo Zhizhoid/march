@@ -19,7 +19,7 @@ namespace mr::obj {
 
 using NodeId = uint64_t;
 inline constexpr NodeId NODE_ID_NULL = std::numeric_limits<NodeId>::max();
-inline constexpr uint64_t NODE_ID_MASK_POOL_IDX = 0x00000000FFFFFFFF;
+inline constexpr uint64_t NODE_ID_MASK_POOL_IDX = UINT64_C(0x00000000FFFFFFFF);
 inline constexpr uint32_t POOL_IDX_NULL = std::numeric_limits<uint32_t>::max();
 
 #define MR_OBJ_FS_NODE_ID "0x%" PRIx64
