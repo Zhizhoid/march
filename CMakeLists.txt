@@ -16,6 +16,7 @@ target_compile_features(project_options_external INTERFACE cxx_std_23)
 # external dependencies
 set(GRAPHICS "GRAPHICS_API_OPENGL_43" CACHE STRING "Graphics API" FORCE)
 add_subdirectory(deps/raylib)
+add_subdirectory(deps/json)
 
 add_subdirectory(deps/glm)
 
@@ -30,6 +31,7 @@ add_subdirectory(src/libs/mrprot)
 add_subdirectory(src/libs/mrmath)
 add_subdirectory(src/libs/mrrender)
 add_subdirectory(src/libs/mrshpp)
+add_subdirectory(src/libs/mrproject)
 
 # main executable
 add_executable(march src/main.cpp)
@@ -46,6 +48,7 @@ target_link_libraries(march PRIVATE
     mrmath
     mrrender
     mrshpp
+    mrproject
 
     # external dependencies
     raylib

@@ -13,3 +13,6 @@
 [submodule "deps/ImGuizmo"]
 	path = deps/ImGuizmo
 	url = https://github.com/CedricGuillemet/ImGuizmo.git
+[submodule "deps/json"]
+	path = deps/json
+	url = https://github.com/nlohmann/json.git

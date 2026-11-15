@@ -34,6 +34,7 @@ enum class EventType {
     NODE_UPDATE,
     VIEWPORT_RENDER,
     VIEWPORT_SELECT_NODE,
+    PROJECT_SAVE,
 };
 
 /* TODO: use obj::NodeRef instead of obj::NodeId */
@@ -85,6 +86,13 @@ struct EventDataViewportSelectNode {
     glm::vec2 p;
 
     obj::NodeRef out_node;
+};
+
+struct EventDataProjectSave {
+    std::string path; /* empty path - save, non-empty - save as */
+
+    Status out_status;
+    std::string out_error;
 };
 
 } // namespace mr::ui

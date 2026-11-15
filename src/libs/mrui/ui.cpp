@@ -11,7 +11,9 @@
 #include <mrlogs.hpp>
 #include <mrmath.hpp>
 #include <mrobj.hpp>
+#include <mrproject.hpp>
 #include <rlImGui.h>
+#include <string>
 #include <utility>
 
 #include <glm/glm.hpp>
@@ -730,6 +732,45 @@ static void show_menu_log_level_threshold() {
     }
 }
 
+static void handle_save_as() {
+    /* TODO: get path */
+    /* TODO: warn if path already exists (but project is UNSAVED, not SAVED_DIRTY) */
+    EventDataProjectSave evt_data = {
+        .path = "test_project.march.json", /* FIXME: placeholder */
+
+        .out_status = Status::ERROR,
+        .out_error = "Unknown error",
+    };
+
+    dispatch_event(EventType::PROJECT_SAVE, &evt_data);
+
+    /* TODO: show errors better, especially file related ones */
+    if (evt_data.out_status != Status::OK) {
+        MR_LOG_ERROR("Failed to save project: %s", evt_data.out_error.data());
+    }
+}
+
+static void handle_save() {
+    if (project::get().state == project::ProjectState::UNSAVED) {
+        handle_save_as();
+        return;
+    }
+
+    EventDataProjectSave evt_data = {
+        .path = "",
+
+        .out_status = Status::ERROR,
+        .out_error = "Unknown error",
+    };
+
+    dispatch_event(EventType::PROJECT_SAVE, &evt_data);
+
+    /* TODO: show errors better, especially file related ones */
+    if (evt_data.out_status != Status::OK) {
+        MR_LOG_ERROR("Failed to save project: %s", evt_data.out_error.data());
+    }
+}
+
 /* TODO: add fullscreen toggle */
 static void show_menu_bar() {
     if (ImGui::BeginMenu("File")) {
@@ -737,6 +778,14 @@ static void show_menu_bar() {
         if (ImGui::BeginMenu("Log level threshold")) {
             show_menu_log_level_threshold();
             ImGui::EndMenu();
+        }
+
+        if (ImGui::MenuItem("Save")) {
+            handle_save();
+        }
+
+        if (ImGui::MenuItem("Save as...")) {
+            handle_save_as();
         }
 
         if (ImGui::MenuItem("Quit")) {

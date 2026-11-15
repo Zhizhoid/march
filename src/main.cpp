@@ -3,6 +3,7 @@
 #include <mrlogs.hpp>
 #include <mrmath.hpp>
 #include <mrobj.hpp>
+#include <mrproject.hpp>
 #include <mrrender.hpp>
 #include <mrui.hpp>
 
@@ -137,6 +138,14 @@ static void handle_viewport_select_node(ui::EventDataViewportSelectNode *data) {
     data->out_node = renderer.select_node(data->p);
 }
 
+static void handle_project_save(ui::EventDataProjectSave *data) {
+    if (data->path.empty()) {
+        data->out_status = project::get().save(data->out_error);
+    } else {
+        data->out_status = project::get().save_as(data->path, data->out_error);
+    }
+}
+
 static void event_handler_cb(ui::EventType type, void *data) {
     switch (type) {
     case ui::EventType::NODE_CREATE:
@@ -154,6 +163,9 @@ static void event_handler_cb(ui::EventType type, void *data) {
     case ui::EventType::VIEWPORT_SELECT_NODE:
         handle_viewport_select_node((ui::EventDataViewportSelectNode *)data);
         break;
+    case ui::EventType::PROJECT_SAVE:
+        handle_project_save((ui::EventDataProjectSave *)data);
+        break;
 
     default:
         MR_LOG_ERROR("Unknown event type: %d", (int)type);
@@ -164,7 +176,10 @@ static void event_handler_cb(ui::EventType type, void *data) {
 static void init_window() {
     SetTraceLogCallback(raylib_trace_log_func);
     SetConfigFlags(FLAG_WINDOW_RESIZABLE); /* TODO: fix rendering while resizing */
+
+    /* TODO: show whether project is saved (or modified) in the window title */
     InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "March!");
+
     SetTargetFPS(MR_TARGET_FPS);
     SetExitKey(KEY_NULL);
 }
