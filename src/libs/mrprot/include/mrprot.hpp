@@ -13,8 +13,7 @@
 /* SYNC WITH GLSL! */
 #define MR_OBJECT_TYPE_SCENE_BEG 0
 #define MR_OBJECT_TYPE_SCENE_END 1
-#define MR_OBJECT_TYPE_SPHERE 2
-#define MR_OBJECT_TYPE_ROUNDED_BOX 3
+#define MR_OBJECT_TYPE_COUNT 2
 
 /* SYNC WITH GLSL! */
 #define MR_OBJECT_OP_NONE 0
@@ -45,5 +44,7 @@ struct alignas(16) ObjectData {
 
 /* TODO: maybe add an error out parameter */
 Status compile(ObjectData *dst, size_t dst_size, size_t &obj_cnt, std::string &error);
+
+void generate_code_dispatch_sdf_c_glsl(std::string &dst);
 
 } // namespace mr::prot

@@ -62,7 +62,7 @@ static Status write_node(NodeRef node, CompCtx &ctx) {
     obj.nid = get_pool_idx(node->id);
 
     if (node->type == NodeType::OBJECT) {
-        obj.type = MR_OBJECT_TYPE_ROUNDED_BOX; /* FIXME: placeholder */
+        obj.type = MR_OBJECT_TYPE_COUNT + node->data.object.obj_type_id;
         obj.attr0 = node->data.object.attr0;
         return write_obj(obj, ctx);
     }

@@ -60,13 +60,26 @@ static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
 }
 
 static void handle_node_create(ui::EventDataNodeCreate *data) {
+    obj::ObjectTypeId default_object_type_id;
+
+    if (data->node_type == obj::NodeType::OBJECT) {
+        default_object_type_id = obj::get_object_type_registry().get_default_type();
+
+        if (default_object_type_id == obj::OBJECT_TYPE_ID_NULL) {
+            MR_LOG_ERROR("Default object type is not set!");
+            return;
+        }
+    }
+
     obj::NodeId node_id = obj::create_node(data->node_type, data->node_name);
     obj::NodeRef node(node_id);
     node->op = obj::NodeOperation::UNION; /* union by default */
     node->set_transform(math::UniformTransform());
 
     if (data->node_type == obj::NodeType::OBJECT) {
-        node->data.object.attr0 = glm::vec4(1, 1, 1, 0); /* FIXME: placeholder */
+        const obj::ObjectType &object_type = obj::get_object_type_registry().get_object_type(default_object_type_id);
+        node->data.object.obj_type_id = default_object_type_id;
+        node->data.object.attr0 = object_type.data.attr0_default;
     }
 
     obj::add_child(data->parent_id, node_id, data->prev_child_id);
@@ -160,12 +173,39 @@ static void deinit_window() {
     CloseWindow();
 }
 
+/* FIXME: placeholder */
+static void register_builtin_object_types() {
+    auto &reg = obj::get_object_type_registry();
+
+    obj::ObjectTypeData data{
+        .key = "builtin_rounded_box",
+        .visible_name = "Rounded box",
+        .code = "float sdf_impl_rounded_box(vec3 p, vec3 b, float r) {\n"
+                "    vec3 q = abs(p) - b + r;\n"
+                "    return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;\n"
+                "}\n"
+                "\n"
+                "float sdf_builtin_rounded_box(vec3 p, vec4 attr0) {\n"
+                "    return sdf_impl_rounded_box(p, attr0.xyz, attr0.w);\n"
+                "}\n",
+        .entry_point = "sdf_builtin_rounded_box",
+        .attr0_default = glm::vec4(1, 1, 1, 0),
+    };
+
+    obj::ObjectTypeId type_id = reg.add_object_type(data);
+    reg.set_default_type(type_id);
+}
+
 int main() {
     MR_LOG_INFO("Starting March! v%s", MARCH_VERSION);
 
     init_window();
 
     obj::init();
+
+    /* FIXME: placeholder */
+    register_builtin_object_types();
+
     ui::init();
     diag::init(MR_TARGET_FPS);
 

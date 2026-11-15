@@ -20,7 +20,7 @@ namespace mr::render {
 static constexpr std::array includes{
     std::pair{"common.h.glsl", "res/shaders/common.h.glsl"},
     std::pair{"assert.h.glsl", "res/shaders/assert.h.glsl"},
-    std::pair{"dispatch_sdf.c.glsl", "res/shaders/dispatch_sdf.c.glsl"},
+    /* "dispatch_sdf.c.glsl" is generated */
     std::pair{"dispatch_sdf.h.glsl", "res/shaders/dispatch_sdf.h.glsl"},
     std::pair{"raymarch.c.glsl", "res/shaders/raymarch.c.glsl"},
     std::pair{"raymarch.h.glsl", "res/shaders/raymarch.h.glsl"},
@@ -59,6 +59,10 @@ static Status get_shader_code(std::string &shader_code, std::string_view shader_
         loaded_includes.push_back(text);
         im.add_sv(include_key, text);
     }
+
+    std::string code_dispatch_sdf_c_glsl;
+    prot::generate_code_dispatch_sdf_c_glsl(code_dispatch_sdf_c_glsl);
+    im.add_sv("dispatch_sdf.c.glsl", code_dispatch_sdf_c_glsl);
 
     char *initial_code = LoadFileText(resolve_resource_path(shader_rpath).c_str());
 
@@ -119,6 +123,7 @@ Status Renderer::init_shader_compute(std::string &error) {
     return Status::OK;
 }
 
+/* TODO: add reloading shaders */
 void Renderer::init(size_t max_object_count) {
     bool ok = true;
 

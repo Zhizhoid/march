@@ -4,9 +4,11 @@
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <limits>
+#include <mrcommon.hpp>
 #include <mrmath.hpp>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 
 /*
  * TODO: add modifiers: array, mirror, etc. probably linked to an object in some order, should be
@@ -16,6 +18,57 @@
 
 /* TODO: maybe add a struct that owns the objects (to allow multiple tabs, etc.) */
 namespace mr::obj {
+
+/* ObjectType and ObjectTypeRegistry */
+
+using ObjectTypeId = uint32_t;
+inline constexpr ObjectTypeId OBJECT_TYPE_ID_NULL = std::numeric_limits<ObjectTypeId>::max();
+
+struct ObjectTypeData {
+    std::string key;
+    std::string visible_name;
+    std::string code;
+    std::string entry_point; /* TODO: maybe this should be generated from key? */
+
+    /* TODO: parameter mapping */
+
+    /* TODO: change this to be not in attributes but in params */
+    glm::vec4 attr0_default;
+};
+
+struct ObjectType {
+    ObjectTypeId id;
+    ObjectTypeData data;
+};
+
+class ObjectTypeRegistry {
+  public:
+    using MapIdType = std::unordered_map<ObjectTypeId, ObjectType *>;
+
+    void init();
+    void deinit();
+
+    ObjectTypeId add_object_type(const ObjectTypeData &data); /* returns OBJECT_TYPE_ID_NULL on fail */
+    void delete_object_type(ObjectTypeId type_id);
+    ObjectType &get_object_type(ObjectTypeId type_id);
+    bool is_object_type_id_valid(ObjectTypeId type_id);
+    uint64_t get_registry_gen();
+    void set_default_type(ObjectTypeId type_id);
+    ObjectTypeId get_default_type();
+
+    const MapIdType &get_object_types();
+
+  private:
+    MapIdType object_types;
+    ObjectTypeId next_type_id; /* type ids are registry-local */
+    uint64_t registry_gen;
+    ObjectTypeId default_type_id;
+
+    ObjectTypeId allocate_object_type();
+    bool check_for_collision(const ObjectTypeData &data);
+};
+
+/* Node */
 
 using NodeId = uint64_t;
 inline constexpr NodeId NODE_ID_NULL = std::numeric_limits<NodeId>::max();
@@ -44,7 +97,7 @@ struct NodeDataScene {
 };
 
 struct NodeDataObject {
-    // std::string object_type_id; /* TODO. for now only sphere */
+    ObjectTypeId obj_type_id;
     glm::vec4 attr0; /* currently this is only one attribute */
 };
 
@@ -90,6 +143,7 @@ void deinit();
 
 Node &get_node(NodeId node_id);
 NodeId get_root_node_id();
+ObjectTypeRegistry &get_object_type_registry();
 
 bool node_exists(NodeId node_id);
 
@@ -115,7 +169,7 @@ constexpr uint32_t get_pool_idx(NodeId node_id) {
 /* use with caution */
 NodeId get_node_id_by_pool_idx(uint32_t pool_idx);
 
-/* NodeRef and wrappers */
+/* NodeRef */
 
 struct SceneRef;
 
