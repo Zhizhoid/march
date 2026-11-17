@@ -35,6 +35,7 @@ enum class EventType {
     VIEWPORT_RENDER,
     VIEWPORT_SELECT_NODE,
     PROJECT_SAVE,
+    PROJECT_LOAD,
 };
 
 /* TODO: use obj::NodeRef instead of obj::NodeId */
@@ -90,6 +91,13 @@ struct EventDataViewportSelectNode {
 
 struct EventDataProjectSave {
     std::string path; /* empty path - save, non-empty - save as */
+
+    Status out_status;
+    std::string out_error;
+};
+
+struct EventDataProjectLoad {
+    std::string path;
 
     Status out_status;
     std::string out_error;

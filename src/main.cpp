@@ -115,7 +115,8 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_OP_FACTOR)
         node->op_factor = data->op_factor;
 
-    MR_LOG_DEBUG("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
+    /* too noisy for DEBUG log level */
+    MR_LOG_TRACE("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
 }
 
 static void handle_viewport_render(ui::EventDataViewportRender *data) {
@@ -146,6 +147,10 @@ static void handle_project_save(ui::EventDataProjectSave *data) {
     }
 }
 
+static void handle_project_load(ui::EventDataProjectLoad *data) {
+    data->out_status = project::get().load(data->path, data->out_error);
+}
+
 static void event_handler_cb(ui::EventType type, void *data) {
     switch (type) {
     case ui::EventType::NODE_CREATE:
@@ -165,6 +170,9 @@ static void event_handler_cb(ui::EventType type, void *data) {
         break;
     case ui::EventType::PROJECT_SAVE:
         handle_project_save((ui::EventDataProjectSave *)data);
+        break;
+    case ui::EventType::PROJECT_LOAD:
+        handle_project_load((ui::EventDataProjectLoad *)data);
         break;
 
     default:

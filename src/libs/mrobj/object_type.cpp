@@ -13,11 +13,12 @@ void ObjectTypeRegistry::init() {
 }
 
 void ObjectTypeRegistry::deinit() {
-    for (auto &[_, ptype] : object_types) {
+    for (auto &[_, ptype] : map_id_type) {
         delete ptype;
     }
 
-    object_types.clear();
+    map_id_type.clear();
+    map_key_type.clear();
 }
 
 ObjectTypeId ObjectTypeRegistry::allocate_object_type() {
@@ -26,26 +27,22 @@ ObjectTypeId ObjectTypeRegistry::allocate_object_type() {
 
     ptype->id = type_id;
 
-    assert(!object_types.contains(type_id));
-    object_types[type_id] = ptype;
+    assert(!map_id_type.contains(type_id));
+    map_id_type[type_id] = ptype;
 
     return type_id;
 }
 
-bool ObjectTypeRegistry::check_for_collision(const ObjectTypeData &data) {
-    /* FIXME: placeholder */
-    (void)data;
-    return true;
-}
-
 ObjectTypeId ObjectTypeRegistry::add_object_type(const ObjectTypeData &data) {
-    if (!check_for_collision(data))
+    /* TODO: maybe allow same key if data is the same or similar? or allow different versions? */
+    if (map_key_type.contains(data.key))
         return OBJECT_TYPE_ID_NULL;
 
     ObjectTypeId type_id = allocate_object_type();
-    ObjectType *ptype = object_types[type_id];
+    ObjectType *ptype = map_id_type[type_id];
 
     ptype->data = data;
+    map_key_type[data.key] = ptype;
 
     registry_gen++;
 
@@ -53,17 +50,21 @@ ObjectTypeId ObjectTypeRegistry::add_object_type(const ObjectTypeData &data) {
 }
 
 void ObjectTypeRegistry::delete_object_type(ObjectTypeId type_id) {
-    assert(object_types.contains(type_id));
-    delete object_types[type_id];
-    object_types.erase(type_id);
+    assert(map_id_type.contains(type_id));
+
+    ObjectType *ptype = map_id_type[type_id];
+    map_key_type.erase(ptype->data.key);
+
+    delete map_id_type[type_id];
+    map_id_type.erase(type_id);
 }
 
 ObjectType &ObjectTypeRegistry::get_object_type(ObjectTypeId type_id) {
-    return *object_types[type_id];
+    return *map_id_type[type_id];
 }
 
 bool ObjectTypeRegistry::is_object_type_id_valid(ObjectTypeId type_id) {
-    return object_types.contains(type_id);
+    return map_id_type.contains(type_id);
 }
 
 uint64_t ObjectTypeRegistry::get_registry_gen() {
@@ -78,7 +79,14 @@ ObjectTypeId ObjectTypeRegistry::get_default_type() {
 }
 
 const ObjectTypeRegistry::MapIdType &ObjectTypeRegistry::get_object_types() {
-    return object_types;
+    return map_id_type;
+}
+
+ObjectType *ObjectTypeRegistry::try_get_object_type_by_key(const std::string &key) {
+    if (!map_key_type.contains(key))
+        return NULL;
+
+    return map_key_type[key];
 }
 
 } // namespace mr::obj

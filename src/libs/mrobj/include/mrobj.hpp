@@ -44,6 +44,7 @@ struct ObjectType {
 class ObjectTypeRegistry {
   public:
     using MapIdType = std::unordered_map<ObjectTypeId, ObjectType *>;
+    using MapKeyType = std::unordered_map<std::string, ObjectType *>;
 
     void init();
     void deinit();
@@ -55,17 +56,17 @@ class ObjectTypeRegistry {
     uint64_t get_registry_gen();
     void set_default_type(ObjectTypeId type_id);
     ObjectTypeId get_default_type();
-
     const MapIdType &get_object_types();
+    ObjectType *try_get_object_type_by_key(const std::string &key); /* NULL if not found */
 
   private:
-    MapIdType object_types;
+    MapIdType map_id_type;
+    MapKeyType map_key_type;
     ObjectTypeId next_type_id; /* type ids are registry-local */
     uint64_t registry_gen;
     ObjectTypeId default_type_id;
 
     ObjectTypeId allocate_object_type();
-    bool check_for_collision(const ObjectTypeData &data);
 };
 
 /* Node */
@@ -77,16 +78,18 @@ inline constexpr uint32_t POOL_IDX_NULL = std::numeric_limits<uint32_t>::max();
 
 #define MR_OBJ_FS_NODE_ID "0x%" PRIx64
 
+/* WARNING: SERIZLIZED! */
 enum class NodeType {
     SCENE = 0,
-    OBJECT,
+    OBJECT = 1,
 };
 
+/* WARNING: SERIZLIZED! */
 enum class NodeOperation {
     NONE = 0,
-    UNION,
-    INTERSECT,
-    SUBTRACT,
+    UNION = 1,
+    INTERSECT = 2,
+    SUBTRACT = 3,
 };
 
 struct NodeRef;
