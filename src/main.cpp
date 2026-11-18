@@ -61,13 +61,13 @@ static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
 }
 
 static void handle_node_create(ui::EventDataNodeCreate *data) {
-    obj::ObjectTypeId default_object_type_id;
+    obj::ShapeId default_shape_id;
 
     if (data->node_type == obj::NodeType::OBJECT) {
-        default_object_type_id = obj::get_object_type_registry().get_default_type();
+        default_shape_id = obj::get_shape_registry().get_default_shape();
 
-        if (default_object_type_id == obj::OBJECT_TYPE_ID_NULL) {
-            MR_LOG_ERROR("Default object type is not set!");
+        if (default_shape_id == obj::SHAPE_ID_NULL) {
+            MR_LOG_ERROR("Default shape is not set!");
             return;
         }
     }
@@ -78,9 +78,9 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
     node->set_transform(math::UniformTransform());
 
     if (data->node_type == obj::NodeType::OBJECT) {
-        const obj::ObjectType &object_type = obj::get_object_type_registry().get_object_type(default_object_type_id);
-        node->data.object.obj_type_id = default_object_type_id;
-        node->data.object.attr0 = object_type.data.attr0_default;
+        const obj::Shape &shape = obj::get_shape_registry().get_shape(default_shape_id);
+        node->data.object.shape_id = default_shape_id;
+        node->data.object.attr0 = shape.data.attr0_default;
     }
 
     obj::add_child(data->parent_id, node_id, data->prev_child_id);
@@ -197,10 +197,10 @@ static void deinit_window() {
 }
 
 /* FIXME: placeholder */
-static void register_builtin_object_types() {
-    auto &reg = obj::get_object_type_registry();
+static void register_builtin_shapes() {
+    auto &reg = obj::get_shape_registry();
 
-    obj::ObjectTypeData data{
+    obj::ShapeData data{
         .key = "builtin_rounded_box",
         .visible_name = "Rounded box",
         .code = "float sdf_impl_rounded_box(vec3 p, vec3 b, float r) {\n"
@@ -215,8 +215,8 @@ static void register_builtin_object_types() {
         .attr0_default = glm::vec4(1, 1, 1, 0),
     };
 
-    obj::ObjectTypeId type_id = reg.add_object_type(data);
-    reg.set_default_type(type_id);
+    obj::ShapeId shape_id = reg.add_shape(data);
+    reg.set_default_shape(shape_id);
 }
 
 int main() {
@@ -227,7 +227,7 @@ int main() {
     obj::init();
 
     /* FIXME: placeholder */
-    register_builtin_object_types();
+    register_builtin_shapes();
 
     ui::init();
     diag::init(MR_TARGET_FPS);

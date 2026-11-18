@@ -736,7 +736,7 @@ static void handle_project_save_as() {
     /* TODO: get path */
     /* TODO: warn if path already exists (but project is UNSAVED, not SAVED_DIRTY) */
     EventDataProjectSave evt_data = {
-        .path = "test_project.march.json", /* FIXME: placeholder */
+        .path = "test_project.march", /* FIXME: placeholder */
 
         .out_status = Status::ERROR,
         .out_error = "Unknown error",
@@ -774,7 +774,7 @@ static void handle_project_save() {
 static void handle_project_load() {
     /* TODO: get path */
     EventDataProjectLoad evt_data = {
-        .path = "test_project.march.json", /* FIXME: placeholder */
+        .path = "test_project.march", /* FIXME: placeholder */
 
         .out_status = Status::ERROR,
         .out_error = "Unknown error",

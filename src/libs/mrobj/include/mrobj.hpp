@@ -19,12 +19,12 @@
 /* TODO: maybe add a struct that owns the objects (to allow multiple tabs, etc.) */
 namespace mr::obj {
 
-/* ObjectType and ObjectTypeRegistry */
+/* Shape and ShapeRegistry */
 
-using ObjectTypeId = uint32_t;
-inline constexpr ObjectTypeId OBJECT_TYPE_ID_NULL = std::numeric_limits<ObjectTypeId>::max();
+using ShapeId = uint32_t;
+inline constexpr ShapeId SHAPE_ID_NULL = std::numeric_limits<ShapeId>::max();
 
-struct ObjectTypeData {
+struct ShapeData {
     std::string key;
     std::string visible_name;
     std::string code;
@@ -36,37 +36,38 @@ struct ObjectTypeData {
     glm::vec4 attr0_default;
 };
 
-struct ObjectType {
-    ObjectTypeId id;
-    ObjectTypeData data;
+/* TODO: maybe rename this and all related to "Shape" */
+struct Shape {
+    ShapeId id;
+    ShapeData data;
 };
 
-class ObjectTypeRegistry {
+class ShapeRegistry {
   public:
-    using MapIdType = std::unordered_map<ObjectTypeId, ObjectType *>;
-    using MapKeyType = std::unordered_map<std::string, ObjectType *>;
+    using MapIdShape = std::unordered_map<ShapeId, Shape *>;
+    using MapKeyShape = std::unordered_map<std::string, Shape *>;
 
     void init();
     void deinit();
 
-    ObjectTypeId add_object_type(const ObjectTypeData &data); /* returns OBJECT_TYPE_ID_NULL on fail */
-    void delete_object_type(ObjectTypeId type_id);
-    ObjectType &get_object_type(ObjectTypeId type_id);
-    bool is_object_type_id_valid(ObjectTypeId type_id);
+    ShapeId add_shape(const ShapeData &data); /* returns SHAPE_ID_NULL on fail */
+    void delete_shape(ShapeId shape_id);
+    Shape &get_shape(ShapeId shape_id);
+    bool is_shape_id_valid(ShapeId shape_id);
     uint64_t get_registry_gen();
-    void set_default_type(ObjectTypeId type_id);
-    ObjectTypeId get_default_type();
-    const MapIdType &get_object_types();
-    ObjectType *try_get_object_type_by_key(const std::string &key); /* NULL if not found */
+    void set_default_shape(ShapeId shape_id);
+    ShapeId get_default_shape();
+    const MapIdShape &get_shapes();
+    Shape *try_get_shape_by_key(const std::string &key); /* NULL if not found */
 
   private:
-    MapIdType map_id_type;
-    MapKeyType map_key_type;
-    ObjectTypeId next_type_id; /* type ids are registry-local */
+    MapIdShape map_id_shape;
+    MapKeyShape map_key_shape;
+    ShapeId next_shape_id; /* shape ids are registry-local */
     uint64_t registry_gen;
-    ObjectTypeId default_type_id;
+    ShapeId default_shape_id;
 
-    ObjectTypeId allocate_object_type();
+    ShapeId allocate_shape();
 };
 
 /* Node */
@@ -100,7 +101,7 @@ struct NodeDataScene {
 };
 
 struct NodeDataObject {
-    ObjectTypeId obj_type_id;
+    ShapeId shape_id;
     glm::vec4 attr0; /* currently this is only one attribute */
 };
 
@@ -146,7 +147,7 @@ void deinit();
 
 Node &get_node(NodeId node_id);
 NodeId get_root_node_id();
-ObjectTypeRegistry &get_object_type_registry();
+ShapeRegistry &get_shape_registry();
 
 bool node_exists(NodeId node_id);
 

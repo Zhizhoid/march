@@ -67,22 +67,22 @@ struct NodePool {
 NodePool pool;
 NodeId root_node_id;
 uint32_t next_node_gen = 0;
-ObjectTypeRegistry obj_type_registry;
+ShapeRegistry shape_registry;
 
 void init() {
     pool.init(NODE_POOL_INIT_CAPACITY);
     root_node_id = create_node(NodeType::SCENE, "__root");
-    obj_type_registry.init();
+    shape_registry.init();
 }
 
 void deinit() {
     /* nodes are cleared with a destructor */
     pool.deinit();
-    obj_type_registry.deinit();
+    shape_registry.deinit();
 }
 
-ObjectTypeRegistry &get_object_type_registry() {
-    return obj_type_registry;
+ShapeRegistry &get_shape_registry() {
+    return shape_registry;
 }
 
 /* reference may be invalidated, prefer to use NodeRef */
@@ -145,7 +145,7 @@ NodeId create_node(NodeType node_type, std::string_view node_name) {
     node.next_child_id = NODE_ID_NULL;
 
     node.data.object.attr0 = vec4(0, 0, 0, 0);
-    node.data.object.obj_type_id = OBJECT_TYPE_ID_NULL;
+    node.data.object.shape_id = SHAPE_ID_NULL;
     node.data.scene.first_child_id = NODE_ID_NULL;
     node.data.scene.last_child_id = NODE_ID_NULL;
 

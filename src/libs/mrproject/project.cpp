@@ -3,13 +3,13 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <iomanip>
 #include <mrcommon.hpp>
 #include <mrlogs.hpp>
 #include <mrmath.hpp>
 #include <mrobj.hpp>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <string>
 
 namespace mr::project {
 
@@ -20,42 +20,41 @@ class ParseError : public std::invalid_argument {
 };
 
 static json serialize_vec3(const glm::vec3 &v) {
-    return json{
-        {"x", v.x},
-        {"y", v.y},
-        {"z", v.z},
-    };
+    return json::array({
+        v.x,
+        v.y,
+        v.z,
+    });
 }
 
 static glm::vec3 deserialize_vec3(const json &j) {
-    return glm::vec3((float)j.at("x"), (float)j.at("y"), (float)j.at("z"));
+    return glm::vec3((float)j.at(0), (float)j.at(1), (float)j.at(2));
 }
 
 static json serialize_vec4(const glm::vec4 &v) {
-    return json{
-        {"x", v.x},
-        {"y", v.y},
-        {"z", v.z},
-        {"w", v.w},
-    };
+    return json::array({
+        v.x,
+        v.y,
+        v.z,
+        v.w,
+    });
 }
 
 static glm::vec4 deserialize_vec4(const json &j) {
-    return glm::vec4((float)j.at("x"), (float)j.at("y"), (float)j.at("z"), (float)j.at("w"));
+    return glm::vec4((float)j.at(0), (float)j.at(1), (float)j.at(2), (float)j.at(3));
 }
 
 static json serialize_quat(const glm::quat &q) {
-    return json{
-        {"x", q.x},
-        {"y", q.y},
-        {"z", q.z},
-        {"w", q.w},
-    };
+    return json::array({
+        q.w,
+        q.x,
+        q.y,
+        q.z,
+    });
 }
 
 static glm::quat deserialize_quat(const json &j) {
-    /* w is first in the constructor */
-    return glm::quat((float)j.at("w"), (float)j.at("x"), (float)j.at("y"), (float)j.at("z"));
+    return glm::quat((float)j.at(0), (float)j.at(1), (float)j.at(2), (float)j.at(3));
 }
 
 static json serialize_uniform_transform(const math::UniformTransform &ut) {
@@ -85,10 +84,10 @@ static json serialize_node(obj::NodeRef node) {
         j["children"] = serialize_scene_children(obj::SceneRef(node));
     } else { /* OBJECT */
         /* TODO: maybe serialize parameters not as attr0 but differently? */
-        auto &reg = obj::get_object_type_registry();
-        std::string_view object_type_key = reg.get_object_type(node->data.object.obj_type_id).data.key;
+        auto &reg = obj::get_shape_registry();
+        std::string_view shape_key = reg.get_shape(node->data.object.shape_id).data.key;
 
-        j["object_type_key"] = object_type_key;
+        j["shape"] = shape_key;
         j["attr0"] = serialize_vec4(node->data.object.attr0);
     }
 
@@ -134,15 +133,16 @@ static obj::NodeRef deserialize_node(const json &j) {
             deserialize_scene_children(j.at("children"), obj::SceneRef(node));
         } else { /* OBJECT */
             /* TODO: maybe serialize parameters not as attr0 but differently? */
-            auto &reg = obj::get_object_type_registry();
-            std::string object_type_key = j.at("object_type_key");
-            obj::ObjectType *p_object_type = reg.try_get_object_type_by_key(object_type_key);
+            /* TODO: maybe lookup shape not just by key but also by version? */
+            auto &reg = obj::get_shape_registry();
+            std::string shape_key = j.at("shape");
+            obj::Shape *pshape = reg.try_get_shape_by_key(shape_key);
 
-            if (p_object_type == NULL) {
-                throw ParseError(std::format("Unknown object type key: {}", object_type_key));
+            if (pshape == NULL) {
+                throw ParseError(std::format("Unknown shape: {}", shape_key));
             }
 
-            node->data.object.obj_type_id = p_object_type->id;
+            node->data.object.shape_id = pshape->id;
             node->data.object.attr0 = deserialize_vec4(j.at("attr0"));
         }
     } catch (...) {
@@ -182,7 +182,6 @@ static Status serialize_project(json &j, std::string &error) {
     try {
         j["meta"] = serialize_meta();
         j["tree"] = serialize_scene_children(obj::SceneRef(obj::get_root_node_id()));
-        /* TODO: object types ? */
     } catch (const json::exception &e) {
         j = {};
         error = std::format("Failed to serialize project: {}", e.what());
@@ -197,9 +196,8 @@ static Status deserialize_project(const json &j, std::string &error) {
 
     try {
         deserialize_scene_children(j.at("tree"), obj::SceneRef(obj::get_root_node_id()));
+        /* TODO: check if version is compatible */
         /* no need to deserialize meta currently */
-        /* TODO: object types ? */
-
     } catch (const ParseError &e) {
         obj::clear_root_scene();
         error = std::format("Failed to parse project file (logical error): {}", e.what());
@@ -243,7 +241,8 @@ Status Project::save_as(std::filesystem::path path, std::string &error) {
         return Status::ERROR;
     }
 
-    fout << std::setw(1) << j << "\n";
+    std::string j_str = j.dump(1, '\t');
+    fout << j_str << "\n";
     fout.close();
 
     state = ProjectState::SAVED_CLEAN;
