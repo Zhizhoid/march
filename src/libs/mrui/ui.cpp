@@ -830,7 +830,9 @@ static void handle_project_save() {
     }
 }
 
+/* TODO: maybe save/load viewport camera transform (also reset to default on "New project") */
 static void handle_project_load() {
+    /* TODO: if project is unsaved, ask for confirmation */
     /* TODO: get path */
     EventDataProjectLoad evt_data = {
         .path = "test_project/test_project.march", /* FIXME: placeholder */
@@ -847,6 +849,11 @@ static void handle_project_load() {
     }
 }
 
+static void handle_project_new() {
+    /* TODO: if project is unsaved, ask for confirmation */
+    dispatch_event(EventType::PROJECT_NEW, NULL);
+}
+
 /* TODO: add fullscreen toggle */
 static void show_menu_bar() {
     if (ImGui::BeginMenu("File")) {
@@ -854,6 +861,10 @@ static void show_menu_bar() {
         if (ImGui::BeginMenu("Log level threshold")) {
             show_menu_log_level_threshold();
             ImGui::EndMenu();
+        }
+
+        if (ImGui::MenuItem("New project")) {
+            handle_project_new();
         }
 
         if (ImGui::MenuItem("Open...")) {

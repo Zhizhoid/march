@@ -156,6 +156,11 @@ static void handle_project_load(ui::EventDataProjectLoad *data) {
     renderer.reload_shaders();
 }
 
+static void handle_project_new() {
+    project::get().clear();
+    renderer.reload_shaders();
+}
+
 static void handle_shaders_reload() {
     renderer.reload_shaders();
 }
@@ -182,6 +187,9 @@ static void event_handler_cb(ui::EventType type, void *data) {
         break;
     case ui::EventType::PROJECT_LOAD:
         handle_project_load((ui::EventDataProjectLoad *)data);
+        break;
+    case ui::EventType::PROJECT_NEW:
+        handle_project_new();
         break;
     case ui::EventType::SHADERS_RELOAD:
         handle_shaders_reload();

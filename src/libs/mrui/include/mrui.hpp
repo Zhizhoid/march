@@ -36,6 +36,7 @@ enum class EventType {
     VIEWPORT_SELECT_NODE,
     PROJECT_SAVE,
     PROJECT_LOAD,
+    PROJECT_NEW,
     SHADERS_RELOAD,
 };
 
@@ -107,6 +108,8 @@ struct EventDataProjectLoad {
     Status out_status;
     std::string out_error;
 };
+
+/* EventDataProjectNew is not needed */
 
 /* EventDataShadersReload is not needed */
 
