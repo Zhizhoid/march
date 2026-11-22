@@ -233,6 +233,7 @@ Status Project::save(std::string &error) {
     return Status::OK;
 }
 
+/* TODO: create project directory with "shapes/" instead of just *.march file */
 Status Project::save_as(std::filesystem::path path, std::string &error) {
     std::string path_str = std::filesystem::absolute(path).string();
 
@@ -267,9 +268,14 @@ Status Project::load(std::filesystem::path path, std::string &error) {
                  "- path: %s \n",
                  path_str.data());
 
+    clear();
+    project_path = path;
+    state = ProjectState::SAVED_CLEAN;
+
     std::ifstream fin(path);
     if (!fin) {
         error = std::format("Failed to open file: {}", path_str);
+        clear();
         return Status::ERROR;
     }
 
@@ -278,22 +284,19 @@ Status Project::load(std::filesystem::path path, std::string &error) {
         fin >> j;
     } catch (const json::exception &e) {
         error = std::format("Failed to open project file as JSON: {}", e.what());
+        clear();
         return Status::ERROR;
     }
 
     fin.close();
 
-    clear();
-
-    if (deserialize_project(j, error) != Status::OK) {
+    /* reload shapes first to make shape registry relevant for loading the root scene */
+    if (reload_local_shapes(error) != Status::OK) {
         clear();
         return Status::ERROR;
     }
 
-    state = ProjectState::SAVED_CLEAN;
-    project_path = path;
-
-    if (reload_local_shapes(error) != Status::OK) {
+    if (deserialize_project(j, error) != Status::OK) {
         clear();
         return Status::ERROR;
     }
@@ -408,15 +411,17 @@ Status Project::reload_local_shapes(std::string &error) {
 
     std::filesystem::path project_dir_path = project_path.parent_path();
     std::filesystem::path shapes_dir_path = project_dir_path / "shapes";
+    std::string shapes_dir_path_str = std::filesystem::absolute(shapes_dir_path).string();
 
     if (!std::filesystem::exists(shapes_dir_path)) {
-        MR_LOG_DEBUG("Project-local \"shapes\" directory does not exist, skipping loading project-local shapes");
+        MR_LOG_DEBUG("Project-local \"shapes\" directory does not exist, skipping loading project-local shapes:\n"
+                     "- expected directory: %s",
+                     shapes_dir_path_str.data());
         return Status::OK;
     }
 
     if (!std::filesystem::is_directory(shapes_dir_path)) {
-        error = std::format("Project-local \"shapes\" is not a directory: {}",
-                            std::filesystem::absolute(shapes_dir_path).string());
+        error = std::format("Project-local \"shapes\" is not a directory: {}", shapes_dir_path_str);
         return Status::ERROR;
     }
 

@@ -19,9 +19,10 @@ target_compile_features(project_options_external INTERFACE cxx_std_23)
 # external dependencies
 set(GRAPHICS "GRAPHICS_API_OPENGL_43" CACHE STRING "Graphics API" FORCE)
 add_subdirectory(deps/raylib)
-add_subdirectory(deps/json)
 
 add_subdirectory(deps/glm)
+add_subdirectory(deps/json)
+add_subdirectory(deps/nativefiledialog-extended)
 
 # internal libraries
 add_subdirectory(src/libs/mrcommon)

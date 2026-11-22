@@ -5,6 +5,7 @@
 #include <ImGuizmo.h>
 #include <array>
 #include <cstdint>
+#include <format>
 #include <imgui.h>
 #include <imgui_stdlib.h>
 #include <limits>
@@ -12,6 +13,8 @@
 #include <mrmath.hpp>
 #include <mrobj.hpp>
 #include <mrproject.hpp>
+#include <nfd.h>
+#include <nfd.hpp>
 #include <rlImGui.h>
 #include <string>
 #include <type_traits>
@@ -67,6 +70,7 @@ static void dispatch_event(EventType type, void *data) {
  */
 void init() {
     rlImGuiSetup(true);
+    NFD::Init();
 
     /* TODO: decide if imgui.ini is needed */
     ImGui::GetIO().IniFilename = NULL;
@@ -76,6 +80,7 @@ void init() {
 }
 
 void deinit() {
+    NFD::Quit();
     rlImGuiShutdown();
 }
 
@@ -791,8 +796,40 @@ static void show_menu_log_level_threshold() {
     }
 }
 
+enum class NativeDialogResult {
+    OK,
+    CANCEL,
+    ERROR,
+};
+
+/* TODO: maybe worth doing this on a separate thread to not block main thread */
+static NativeDialogResult show_native_dialog_load_project(std::string &path, std::string &error) {
+    constexpr std::array filters = {
+        nfdfilteritem_t{"March project", "march"},
+    };
+
+    NFD::UniquePath nfd_path;
+    nfdresult_t result = NFD::OpenDialog(nfd_path, filters.data(), filters.size());
+
+    switch (result) {
+    case NFD_ERROR:
+        error = NFD::GetError();
+        return NativeDialogResult::ERROR;
+    case NFD_OKAY:
+        path = nfd_path.get();
+        return NativeDialogResult::OK;
+    case NFD_CANCEL:
+        return NativeDialogResult::CANCEL;
+
+    default:
+        error = std::format("Unknown result code: {}", (int)result);
+        return NativeDialogResult::ERROR;
+    }
+}
+
 static void handle_project_save_as() {
-    /* TODO: get path */
+    /* TODO: get path to parent directory of the project directory (check if dir with the same dir as project dir
+     * already exists) */
     /* TODO: warn if path already exists (but project is UNSAVED, not SAVED_DIRTY) */
     EventDataProjectSave evt_data = {
         .path = "test_project/test_project.march", /* FIXME: placeholder */
@@ -833,9 +870,22 @@ static void handle_project_save() {
 /* TODO: maybe save/load viewport camera transform (also reset to default on "New project") */
 static void handle_project_load() {
     /* TODO: if project is unsaved, ask for confirmation */
-    /* TODO: get path */
+
+    std::string path, dialog_error;
+    NativeDialogResult dialog_ret = show_native_dialog_load_project(path, dialog_error);
+
+    if (dialog_ret == NativeDialogResult::ERROR) {
+        MR_LOG_ERROR("Failed to show directory dialog project: %s", dialog_error.data());
+        return;
+    }
+
+    if (dialog_ret == NativeDialogResult::CANCEL) {
+        MR_LOG_DEBUG("Project load canceled");
+        return;
+    }
+
     EventDataProjectLoad evt_data = {
-        .path = "test_project/test_project.march", /* FIXME: placeholder */
+        .path = path,
 
         .out_status = Status::ERROR,
         .out_error = "Unknown error",

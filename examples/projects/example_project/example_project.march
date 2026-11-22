@@ -1,0 +1,65 @@
+{
+	"meta": {
+		"march_version": [
+			0,
+			1,
+			0
+		]
+	},
+	"tree": [
+		{
+			"attr0": [
+				1.0,
+				1.0,
+				1.0,
+				0.0
+			],
+			"name": "Object",
+			"op": 1,
+			"op_factor": 0.0,
+			"shape": "builtin_rounded_box",
+			"transform": {
+				"pos": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"rot": [
+					1.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"scale": 1.0
+			},
+			"type": 1
+		},
+		{
+			"attr0": [
+				1.0,
+				1.0,
+				1.0,
+				0.10000000149011612
+			],
+			"name": "Object",
+			"op": 1,
+			"op_factor": 0.0,
+			"shape": "example_box_frame",
+			"transform": {
+				"pos": [
+					3.0,
+					0.0,
+					0.0
+				],
+				"rot": [
+					1.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"scale": 1.0
+			},
+			"type": 1
+		}
+	]
+}
