@@ -904,6 +904,21 @@ static void handle_project_new() {
     dispatch_event(EventType::PROJECT_NEW, NULL);
 }
 
+static void handle_shapes_reload() {
+    /* TODO: if project is unsaved, ask for confirmation */
+    EventDataProjectReload evt_data = {
+        .out_status = Status::ERROR,
+        .out_error = "Unknown error",
+    };
+
+    dispatch_event(EventType::PROJECT_RELOAD, &evt_data);
+
+    if (evt_data.out_status != Status::OK) {
+        /* TODO: show errors better */
+        MR_LOG_ERROR("Failed to load project: %s", evt_data.out_error.data());
+    }
+}
+
 /* TODO: add fullscreen toggle */
 static void show_menu_bar() {
     if (ImGui::BeginMenu("File")) {
@@ -917,20 +932,20 @@ static void show_menu_bar() {
             handle_project_new();
         }
 
-        if (ImGui::MenuItem("Open...")) {
+        if (ImGui::MenuItem("Load project...")) {
             handle_project_load();
         }
 
-        if (ImGui::MenuItem("Save")) {
+        if (ImGui::MenuItem("Save project")) {
             handle_project_save();
         }
 
-        if (ImGui::MenuItem("Save as...")) {
+        if (ImGui::MenuItem("Save project as...")) {
             handle_project_save_as();
         }
 
-        if (ImGui::MenuItem("Reload shaders")) {
-            dispatch_event(EventType::SHADERS_RELOAD, NULL);
+        if (ImGui::MenuItem("Reload project", NULL, false, project::get().state != project::ProjectState::UNSAVED)) {
+            handle_shapes_reload();
         }
 
         if (ImGui::MenuItem("Quit")) {

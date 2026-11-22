@@ -23,6 +23,7 @@ struct Project {
     Status save_as(std::filesystem::path path, std::string &error);
     Status load(std::filesystem::path path, std::string &error);
     void clear();
+    Status reload(std::string &error);
     Status reload_local_shapes(std::string &error);
 };
 

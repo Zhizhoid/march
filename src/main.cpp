@@ -161,7 +161,8 @@ static void handle_project_new() {
     renderer.reload_shaders();
 }
 
-static void handle_shaders_reload() {
+static void handle_shapes_reload(ui::EventDataProjectReload *data) {
+    data->out_status = project::get().reload(data->out_error);
     renderer.reload_shaders();
 }
 
@@ -191,8 +192,8 @@ static void event_handler_cb(ui::EventType type, void *data) {
     case ui::EventType::PROJECT_NEW:
         handle_project_new();
         break;
-    case ui::EventType::SHADERS_RELOAD:
-        handle_shaders_reload();
+    case ui::EventType::PROJECT_RELOAD:
+        handle_shapes_reload((ui::EventDataProjectReload *)data);
         break;
 
     default:

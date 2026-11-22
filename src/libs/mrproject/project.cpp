@@ -227,10 +227,7 @@ Status Project::save(std::string &error) {
     }
 
     /* still save if state is SAVED_CLEAN */
-
-    save_as(project_path, error);
-
-    return Status::OK;
+    return save_as(project_path, error);
 }
 
 /* TODO: create project directory with "shapes/" instead of just *.march file */
@@ -302,6 +299,15 @@ Status Project::load(std::filesystem::path path, std::string &error) {
     }
 
     return Status::OK;
+}
+
+Status Project::reload(std::string &error) {
+    if (state == ProjectState::UNSAVED) {
+        MR_LOG_DEBUG("Project is not saved, skipping reloading project");
+        return Status::OK;
+    }
+
+    return load(project_path, error);
 }
 
 static Project project_instance;

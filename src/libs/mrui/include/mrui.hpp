@@ -37,7 +37,7 @@ enum class EventType {
     PROJECT_SAVE,
     PROJECT_LOAD,
     PROJECT_NEW,
-    SHADERS_RELOAD,
+    PROJECT_RELOAD,
 };
 
 /* TODO: use obj::NodeRef instead of obj::NodeId */
@@ -111,6 +111,9 @@ struct EventDataProjectLoad {
 
 /* EventDataProjectNew is not needed */
 
-/* EventDataShadersReload is not needed */
+struct EventDataProjectReload {
+    Status out_status;
+    std::string out_error;
+};
 
 } // namespace mr::ui
