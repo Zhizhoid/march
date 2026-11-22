@@ -27,6 +27,7 @@
 /* TODO: maybe add holding Alt to temporarily make every object operation union (to be able to select them) */
 /* TODO: maybe add some shortcut for selecting parent scene (to be able to select scenes without touching the tree) */
 /* TODO: add copying/duplicating nodes (deep copy), also sortcuts for that */
+/* TODO: look into DrawGrid, DrawGridCustom, etc. */
 namespace mr::ui {
 
 constexpr glm::vec3 VIEWPORT_INITIAL_CAMERA_ORIGIN = glm::vec3(0, 0, 0);

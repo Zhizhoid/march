@@ -6,7 +6,10 @@ add_library(project_options INTERFACE)
 target_compile_features(project_options INTERFACE cxx_std_23)
 target_compile_options(project_options INTERFACE -Wall -Wextra -Wpedantic -Wformat -Wmissing-declarations -Werror=format -Werror=mismatched-new-delete)
 target_compile_definitions(project_options INTERFACE
-    MARCH_VERSION="${PROJECT_VERSION}"
+    MARCH_VERSION_STR="${PROJECT_VERSION}"
+    MARCH_VERSION_MAJOR="${PROJECT_VERSION_MAJOR}"
+    MARCH_VERSION_MINOR="${PROJECT_VERSION_MINOR}"
+    MARCH_VERSION_PATCH="${PROJECT_VERSION_PATCH}"
 )
 
 # project_options_external library

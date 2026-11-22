@@ -15,7 +15,7 @@ struct Project {
     ProjectState state = ProjectState::UNSAVED;
     std::filesystem::path project_location;
 
-    void make_dirty();
+    void mark_dirty();
 
     Status save(std::string &error);
     Status save_as(std::filesystem::path path, std::string &error);

@@ -1,5 +1,6 @@
 #include <mrproject.hpp>
 
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -172,7 +173,11 @@ static void deserialize_scene_children(const json &j, obj::SceneRef scene) {
 
 static json serialize_meta() {
     return json{
-        {"march_version", MARCH_VERSION},
+        {"march_version", json::array({
+                              (int)atoi(MARCH_VERSION_MAJOR),
+                              (int)atoi(MARCH_VERSION_MINOR),
+                              (int)atoi(MARCH_VERSION_PATCH),
+                          })},
     };
 }
 
@@ -264,7 +269,6 @@ Status Project::load(std::filesystem::path path, std::string &error) {
         return Status::ERROR;
     }
 
-    /* TODO: catch exception */
     json j;
 
     try {

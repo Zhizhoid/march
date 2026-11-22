@@ -220,7 +220,7 @@ static void register_builtin_shapes() {
 }
 
 int main() {
-    MR_LOG_INFO("Starting March! v%s", MARCH_VERSION);
+    MR_LOG_INFO("Starting March! v%s", MARCH_VERSION_STR);
 
     init_window();
 
@@ -256,7 +256,7 @@ int main() {
 
     deinit_window();
 
-    MR_LOG_INFO("March! v%s stopped successfully", MARCH_VERSION);
+    MR_LOG_INFO("March! v%s stopped successfully", MARCH_VERSION_STR);
 
     return 0;
 }
