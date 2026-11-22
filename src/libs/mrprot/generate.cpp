@@ -16,7 +16,7 @@ void generate_code_dispatch_sdf_c_glsl(std::string &dst) {
     fout << "\n";
 
     for (const auto &[id, shape] : shapes) {
-        fout << "float " << shape->data.entry_point << "(vec3 p, vec4 attr0);\n";
+        fout << "float " << shape->data.key << "(vec3 p, vec4 attr0);\n";
     }
 
     fout << "\n";
@@ -26,7 +26,7 @@ void generate_code_dispatch_sdf_c_glsl(std::string &dst) {
 
     for (const auto &[id, shape] : shapes) {
         fout << "   case " << (MR_OBJECT_TYPE_COUNT + id) << ":\n";
-        fout << "       return " << shape->data.entry_point << "(p, attr0);\n";
+        fout << "       return " << shape->data.key << "(p, attr0);\n";
     }
 
     fout << "    default:\n";

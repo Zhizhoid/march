@@ -1,7 +1,6 @@
 #include <mrrender.hpp>
 
 #include <cstddef>
-#include <cstdint>
 #include <filesystem>
 #include <glm/glm.hpp>
 #include <mrcommon.hpp>
@@ -13,7 +12,6 @@
 #include <rlgl.h>
 #include <string>
 #include <string_view>
-#include <type_traits>
 
 namespace mr::render {
 
@@ -40,6 +38,26 @@ static std::string resolve_resource_path(std::string_view resource_path) {
 
     auto abs_path_u8 = (exec_path / resource_path).u8string();
     return std::string(reinterpret_cast<const char *>(abs_path_u8.data()));
+}
+
+/* FIXME: placeholder, unneeded when uniform handling is cleaned up */
+static void set_raw_shader_uniform(unsigned int shader, int locIndex, const void *value, int uniformType) {
+    /* mimicking SetShaderValue raylib function */
+    if (locIndex > -1) {
+        rlEnableShader(shader);
+        rlSetUniform(locIndex, value, uniformType, 1);
+        /* intentionally not using rlDisableShader() */
+    }
+}
+
+/* FIXME: placeholder, unneeded when uniform handling is cleaned up */
+static void set_raw_shader_uniform_matrix(unsigned int shader, int locIndex, Matrix mat) {
+    /* mimicking SetShaderValueMatrix raylib function */
+    if (locIndex > -1) {
+        rlEnableShader(shader);
+        rlSetUniformMatrix(locIndex, mat);
+        /* intentionally not using rlDisableShader() */
+    }
 }
 
 static Status get_shader_code(std::string &shader_code, std::string_view shader_rpath, std::string_view shader_key,
@@ -100,6 +118,13 @@ Status Renderer::init_shader_render(std::string &error) {
     return Status::OK;
 }
 
+void Renderer::deinit_shader_render() {
+    if (shader_render.id != 0)
+        UnloadShader(shader_render);
+
+    shader_render = {};
+}
+
 Status Renderer::init_shader_compute(std::string &error) {
     std::string shader_code;
     if (get_shader_code(shader_code, "res/shaders/compute_select_node.glsl", "compute_select_node.glsl", error) !=
@@ -123,9 +148,19 @@ Status Renderer::init_shader_compute(std::string &error) {
     return Status::OK;
 }
 
+void Renderer::deinit_shader_compute() {
+    if (compute_shader != 0)
+        rlUnloadShader(compute_shader);
+    if (compute_program != 0)
+        rlUnloadShaderProgram(compute_program);
+
+    compute_shader = 0;
+    compute_program = 0;
+}
+
 /* TODO: add reloading shaders */
 void Renderer::init(size_t max_object_count) {
-    bool ok = true;
+    status = RendererStatus::OK;
 
     objects.resize(max_object_count);
 
@@ -133,13 +168,10 @@ void Renderer::init(size_t max_object_count) {
     compute_shader = 0;
     compute_program = 0;
 
-    if (init_shader_render(status_error) != Status::OK) {
-        ok = false;
+    if (init_shader_render(status_error) != Status::OK)
         status = RendererStatus::INVALID_SHADERS;
-    } else if (init_shader_compute(status_error) != Status::OK) {
-        ok = false;
+    else if (init_shader_compute(status_error) != Status::OK)
         status = RendererStatus::INVALID_SHADERS;
-    }
 
     ssbo_objects = rlLoadShaderBuffer(sizeof(prot::ObjectData) * objects.size(), objects.data(), RL_DYNAMIC_DRAW);
     rlBindShaderBuffer(ssbo_objects, MR_SSBO_INDEX_OBJECTS);
@@ -149,10 +181,6 @@ void Renderer::init(size_t max_object_count) {
     rlBindShaderBuffer(ssbo_out_selected_nid, MR_SSBO_INDEX_OUT_SELECTED_NID);
 
     render_texture = {}; /* let render_texture.id be 0 initially */
-
-    if (ok) {
-        status = RendererStatus::OK;
-    }
 }
 
 void Renderer::deinit() {
@@ -162,35 +190,29 @@ void Renderer::deinit() {
     rlUnloadShaderBuffer(ssbo_objects);
     rlUnloadShaderBuffer(ssbo_out_selected_nid);
 
-    if (shader_render.id != 0)
-        UnloadShader(shader_render);
-    if (compute_shader != 0)
-        rlUnloadShader(compute_shader);
-    if (compute_program != 0)
-        rlUnloadShaderProgram(compute_program);
+    deinit_shader_render();
+    deinit_shader_compute();
 
     objects.clear();
     objects.shrink_to_fit();
 }
 
-/* FIXME: placeholder, unneeded when uniform handling is cleaned up */
-static void set_raw_shader_uniform(unsigned int shader, int locIndex, const void *value, int uniformType) {
-    /* mimicking SetShaderValue raylib function */
-    if (locIndex > -1) {
-        rlEnableShader(shader);
-        rlSetUniform(locIndex, value, uniformType, 1);
-        /* intentionally not using rlDisableShader() */
-    }
-}
+void Renderer::reload_shaders() {
+    status = RendererStatus::OK;
 
-/* FIXME: placeholder, unneeded when uniform handling is cleaned up */
-static void set_raw_shader_uniform_matrix(unsigned int shader, int locIndex, Matrix mat) {
-    /* mimicking SetShaderValueMatrix raylib function */
-    if (locIndex > -1) {
-        rlEnableShader(shader);
-        rlSetUniformMatrix(locIndex, mat);
-        /* intentionally not using rlDisableShader() */
-    }
+    deinit_shader_render();
+    deinit_shader_compute();
+
+    if (init_shader_render(status_error) != Status::OK)
+        status = RendererStatus::INVALID_SHADERS;
+    else if (init_shader_compute(status_error) != Status::OK)
+        status = RendererStatus::INVALID_SHADERS;
+
+    /* TODO: if an abstraction layer around shaders was added,
+     * it could set uniform values from previously loaded shader on reload, so this could be skipped */
+    glm::vec2 resolution = glm::vec2(render_texture.texture.width, render_texture.texture.height);
+    SetShaderValue(shader_render, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
+    set_raw_shader_uniform(compute_program, compute_u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
 }
 
 void Renderer::flush_objects() {
@@ -256,8 +278,6 @@ RenderTexture2D &Renderer::get_render_texture() {
 }
 
 obj::NodeRef Renderer::select_node(glm::vec2 p) {
-    static_assert(std::is_same_v<obj::NodeId, uint64_t>, "NodeId must be uint64_t!");
-
     glm::vec2 query_screen_point(p.x, (float)render_texture.texture.height - p.y);
     set_raw_shader_uniform(compute_program, compute_u_query_screen_point_loc, &query_screen_point, SHADER_UNIFORM_VEC2);
 

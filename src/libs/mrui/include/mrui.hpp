@@ -36,6 +36,7 @@ enum class EventType {
     VIEWPORT_SELECT_NODE,
     PROJECT_SAVE,
     PROJECT_LOAD,
+    SHADERS_RELOAD,
 };
 
 /* TODO: use obj::NodeRef instead of obj::NodeId */
@@ -60,6 +61,8 @@ struct EventDataNodeUpdate {
     static constexpr uint64_t FLAG_TRANSFORM    = 0x00000002;
     static constexpr uint64_t FLAG_OP           = 0x00000004;
     static constexpr uint64_t FLAG_OP_FACTOR    = 0x00000008;
+    static constexpr uint64_t FLAG_SHAPE_ID     = 0x00000010;
+    static constexpr uint64_t FLAG_ATTR0        = 0x00000020;
     static constexpr uint64_t FLAGS_ALL         = (uint64_t)-1;
     // clang-format on
 
@@ -70,6 +73,8 @@ struct EventDataNodeUpdate {
     math::UniformTransform transform;
     obj::NodeOperation op;
     float op_factor;
+    obj::ShapeId shape_id;
+    glm::vec4 attr0;
 };
 
 struct EventDataViewportRender {
@@ -102,5 +107,7 @@ struct EventDataProjectLoad {
     Status out_status;
     std::string out_error;
 };
+
+/* EventDataShadersReload is not needed */
 
 } // namespace mr::ui

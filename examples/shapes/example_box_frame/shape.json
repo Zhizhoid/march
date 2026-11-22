@@ -1,0 +1,8 @@
+{
+    "key": "example_box_frame",
+    "name": "Box Frame",
+    "path": "box_frame.glsl",
+    "defaults": {
+        "attr0": [1, 1, 1, 0.25]
+    }
+}

@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 /*
  * TODO: add modifiers: array, mirror, etc. probably linked to an object in some order, should be
@@ -19,16 +20,17 @@
 /* TODO: maybe add a struct that owns the objects (to allow multiple tabs, etc.) */
 namespace mr::obj {
 
-/* Shape and ShapeRegistry */
+/* Shape, ShapeRegistry, ShapeSet */
 
 using ShapeId = uint32_t;
 inline constexpr ShapeId SHAPE_ID_NULL = std::numeric_limits<ShapeId>::max();
 
+#define MR_OBJ_FS_SHAPE_ID "%" PRIu32
+
 struct ShapeData {
-    std::string key;
+    std::string key; /* also defines GLSL entry point name */
     std::string visible_name;
     std::string code;
-    std::string entry_point; /* TODO: maybe this should be generated from key? */
 
     /* TODO: parameter mapping */
 
@@ -50,7 +52,7 @@ class ShapeRegistry {
     void init();
     void deinit();
 
-    ShapeId add_shape(const ShapeData &data); /* returns SHAPE_ID_NULL on fail */
+    ShapeId add_shape(const ShapeData &data, std::string &error); /* returns SHAPE_ID_NULL on fail */
     void delete_shape(ShapeId shape_id);
     Shape &get_shape(ShapeId shape_id);
     bool is_shape_id_valid(ShapeId shape_id);
@@ -68,6 +70,14 @@ class ShapeRegistry {
     ShapeId default_shape_id;
 
     ShapeId allocate_shape();
+};
+
+/* helper struct representing a set of shape ids */
+struct ShapeSet {
+    std::vector<ShapeId> shape_ids;
+
+    ShapeId add(ShapeRegistry &reg, const ShapeData &shape_data, std::string &error);
+    void remove_all(ShapeRegistry &reg);
 };
 
 /* Node */

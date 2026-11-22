@@ -114,6 +114,10 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
         node->op = data->op;
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_OP_FACTOR)
         node->op_factor = data->op_factor;
+    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_SHAPE_ID && node->type == obj::NodeType::OBJECT)
+        node->data.object.shape_id = data->shape_id;
+    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_ATTR0 && node->type == obj::NodeType::OBJECT)
+        node->data.object.attr0 = data->attr0;
 
     /* too noisy for DEBUG log level */
     MR_LOG_TRACE("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
@@ -149,6 +153,11 @@ static void handle_project_save(ui::EventDataProjectSave *data) {
 
 static void handle_project_load(ui::EventDataProjectLoad *data) {
     data->out_status = project::get().load(data->path, data->out_error);
+    renderer.reload_shaders();
+}
+
+static void handle_shaders_reload() {
+    renderer.reload_shaders();
 }
 
 static void event_handler_cb(ui::EventType type, void *data) {
@@ -173,6 +182,9 @@ static void event_handler_cb(ui::EventType type, void *data) {
         break;
     case ui::EventType::PROJECT_LOAD:
         handle_project_load((ui::EventDataProjectLoad *)data);
+        break;
+    case ui::EventType::SHADERS_RELOAD:
+        handle_shaders_reload();
         break;
 
     default:
@@ -208,14 +220,14 @@ static void register_builtin_shapes() {
                 "    return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;\n"
                 "}\n"
                 "\n"
-                "float sdf_builtin_rounded_box(vec3 p, vec4 attr0) {\n"
+                "float builtin_rounded_box(vec3 p, vec4 attr0) {\n"
                 "    return sdf_impl_rounded_box(p, attr0.xyz, attr0.w);\n"
                 "}\n",
-        .entry_point = "sdf_builtin_rounded_box",
         .attr0_default = glm::vec4(1, 1, 1, 0),
     };
 
-    obj::ShapeId shape_id = reg.add_shape(data);
+    std::string dummy_error;
+    obj::ShapeId shape_id = reg.add_shape(data, dummy_error);
     reg.set_default_shape(shape_id);
 }
 

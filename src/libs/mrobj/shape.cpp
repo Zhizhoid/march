@@ -1,6 +1,8 @@
 #include <mrobj.hpp>
 
 #include <cassert>
+#include <format>
+#include <mrlogs.hpp>
 
 using namespace glm;
 
@@ -33,10 +35,11 @@ ShapeId ShapeRegistry::allocate_shape() {
     return shape_id;
 }
 
-ShapeId ShapeRegistry::add_shape(const ShapeData &data) {
-    /* TODO: maybe allow same key if data is the same or similar? or allow different versions? */
-    if (map_key_shape.contains(data.key))
+ShapeId ShapeRegistry::add_shape(const ShapeData &data, std::string &error) {
+    if (map_key_shape.contains(data.key)) {
+        error = std::format("Shape key \"{}\" already exists", data.key);
         return SHAPE_ID_NULL;
+    }
 
     ShapeId shape_id = allocate_shape();
     Shape *pshape = map_id_shape[shape_id];
@@ -87,6 +90,32 @@ Shape *ShapeRegistry::try_get_shape_by_key(const std::string &key) {
         return NULL;
 
     return map_key_shape[key];
+}
+
+/* ShapeSet */
+
+ShapeId ShapeSet::add(ShapeRegistry &reg, const ShapeData &shape_data, std::string &error) {
+    ShapeId shape_id = reg.add_shape(shape_data, error);
+
+    if (shape_id == SHAPE_ID_NULL)
+        return SHAPE_ID_NULL;
+
+    shape_ids.push_back(shape_id);
+
+    return shape_id;
+}
+
+void ShapeSet::remove_all(ShapeRegistry &reg) {
+    for (ShapeId shape_id : shape_ids) {
+        if (!reg.get_shapes().contains(shape_id)) {
+            MR_LOG_DEBUG("Shape registry does not contain shape id " MR_OBJ_FS_SHAPE_ID ", skipping", shape_id);
+            continue;
+        }
+
+        reg.delete_shape(shape_id);
+    }
+
+    shape_ids.clear();
 }
 
 } // namespace mr::obj

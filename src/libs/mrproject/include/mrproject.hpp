@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <mrcommon.hpp>
+#include <mrobj.hpp>
 
 namespace mr::project {
 
@@ -13,13 +14,16 @@ enum class ProjectState {
 
 struct Project {
     ProjectState state = ProjectState::UNSAVED;
-    std::filesystem::path project_location;
+    std::filesystem::path project_path;
+    obj::ShapeSet shape_set_local;
 
     void mark_dirty();
 
     Status save(std::string &error);
     Status save_as(std::filesystem::path path, std::string &error);
     Status load(std::filesystem::path path, std::string &error);
+    void clear();
+    Status reload_local_shapes(std::string &error);
 };
 
 Project &get();

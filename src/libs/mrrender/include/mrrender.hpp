@@ -26,6 +26,8 @@ class Renderer {
     void init(size_t max_object_count);
     void deinit();
 
+    void reload_shaders();
+
     void flush_objects();
     void set_render_texture_resolution(int w, int h);
     void set_camera(const glm::mat4 &view, float fovy);
@@ -69,7 +71,9 @@ class Renderer {
     RenderTexture2D render_texture;
 
     Status init_shader_render(std::string &error);
+    void deinit_shader_render();
     Status init_shader_compute(std::string &error);
+    void deinit_shader_compute();
 };
 
 } // namespace mr::render

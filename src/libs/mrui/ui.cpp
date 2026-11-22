@@ -14,6 +14,7 @@
 #include <mrproject.hpp>
 #include <rlImGui.h>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include <glm/glm.hpp>
@@ -78,6 +79,7 @@ void deinit() {
     rlImGuiShutdown();
 }
 
+/* TODO: maybe handle objects with missing shapes */
 struct ObjectTree {
     /* TODO: add multi-selection */
     obj::NodeRef selected_node = obj::NodeRef::null();
@@ -501,6 +503,8 @@ struct ObjectProperties {
     NodeUiTransform node_ui_transform;
     obj::NodeOperation node_op;
     float node_op_factor;
+    obj::ShapeId node_shape_id;
+    glm::vec4 node_attr0;
 
     bool changed = false;
     bool selection_changed = false;
@@ -527,14 +531,21 @@ struct ObjectProperties {
             if (shown_node.exists()) {
                 node_name_str = shown_node->name;
                 node_ui_transform = NodeUiTransform(shown_node->get_transform());
-                node_op_factor = shown_node->op_factor;
                 node_op = shown_node->op;
+                node_op_factor = shown_node->op_factor;
+
+                if (shown_node->type == obj::NodeType::OBJECT) {
+                    node_attr0 = shown_node->data.object.attr0;
+                    node_shape_id = shown_node->data.object.shape_id;
+                }
             } else {
                 /* reset JIC */
                 node_name_str = "";
                 node_ui_transform = NodeUiTransform();
-                node_op_factor = 0;
                 node_op = obj::NodeOperation::NONE;
+                node_op_factor = 0;
+                node_attr0 = {};
+                node_shape_id = obj::SHAPE_ID_NULL;
             }
         }
 
@@ -559,6 +570,11 @@ struct ObjectProperties {
         show_transform();
         show_op();
         show_op_factor();
+
+        if (shown_node->type == obj::NodeType::OBJECT) {
+            show_shape_id();
+            show_attributes();
+        }
 
         ImGui::PopID();
 
@@ -651,6 +667,46 @@ struct ObjectProperties {
         }
     }
 
+    void show_shape_id() {
+        obj::ShapeRegistry &reg = obj::get_shape_registry();
+
+        ImGui::Text("Shape:");
+        if (ImGui::BeginCombo("##shape_id", reg.get_shape(node_shape_id).data.visible_name.c_str())) {
+            const auto &shapes = reg.get_shapes();
+
+            for (const auto &[_, shape] : shapes) {
+                static_assert(std::is_same_v<obj::ShapeId, uint32_t>, "ShapeId must be uint32_t!");
+                ImGui::PushID(((void *)(intptr_t)shape->id));
+
+                const bool is_selected = shape->id == node_shape_id;
+
+                if (ImGui::Selectable(shape->data.visible_name.c_str(), is_selected) && shape->id != node_shape_id) {
+                    node_shape_id = shape->id;
+                    node_attr0 = shape->data.attr0_default;
+                    changed = true;
+                }
+
+                if (is_selected)
+                    ImGui::SetItemDefaultFocus();
+
+                ImGui::PopID();
+            }
+
+            ImGui::EndCombo();
+        }
+    }
+
+    /* TODO: make shape parameters be defined in shape.json and show them instead of attr0 */
+    void show_attributes() {
+        ImGui::Text("Operation smoothness:");
+        if (ImGui::DragFloat4("##op_factor", (float *)&node_attr0, 0.01, 0, 0, "%.3f",
+                              ImGuiSliderFlags_NoRoundToFormat)) {
+            changed = true;
+        } else {
+            change_on_deact_if_needed();
+        }
+    }
+
     void change_on_deact_if_needed() {
         /* if item was deactivated by selecting a different node - data was already saved for the prev node */
         if (ImGui::IsItemDeactivated() && !selection_changed) {
@@ -668,6 +724,8 @@ struct ObjectProperties {
             .transform = node_ui_transform.get_uniform_transform(),
             .op = node_op,
             .op_factor = node_op_factor,
+            .shape_id = node_shape_id,
+            .attr0 = node_attr0,
         };
     }
 };
@@ -737,7 +795,7 @@ static void handle_project_save_as() {
     /* TODO: get path */
     /* TODO: warn if path already exists (but project is UNSAVED, not SAVED_DIRTY) */
     EventDataProjectSave evt_data = {
-        .path = "test_project.march", /* FIXME: placeholder */
+        .path = "test_project/test_project.march", /* FIXME: placeholder */
 
         .out_status = Status::ERROR,
         .out_error = "Unknown error",
@@ -775,7 +833,7 @@ static void handle_project_save() {
 static void handle_project_load() {
     /* TODO: get path */
     EventDataProjectLoad evt_data = {
-        .path = "test_project.march", /* FIXME: placeholder */
+        .path = "test_project/test_project.march", /* FIXME: placeholder */
 
         .out_status = Status::ERROR,
         .out_error = "Unknown error",
@@ -808,6 +866,10 @@ static void show_menu_bar() {
 
         if (ImGui::MenuItem("Save as...")) {
             handle_project_save_as();
+        }
+
+        if (ImGui::MenuItem("Reload shaders")) {
+            dispatch_event(EventType::SHADERS_RELOAD, NULL);
         }
 
         if (ImGui::MenuItem("Quit")) {
@@ -865,6 +927,7 @@ void draw_ui() {
     show_main();
     ImGui::PopStyleVar();
 
+    /* TODO: remove */
     // ImGui::ShowDemoWindow(NULL);
 
     rlImGuiEnd();
