@@ -89,13 +89,13 @@ inline constexpr uint32_t POOL_IDX_NULL = std::numeric_limits<uint32_t>::max();
 
 #define MR_OBJ_FS_NODE_ID "0x%" PRIx64
 
-/* WARNING: SERIZLIZED! */
+/* WARNING: SERIALIZED! */
 enum class NodeType {
     SCENE = 0,
     OBJECT = 1,
 };
 
-/* WARNING: SERIZLIZED! */
+/* WARNING: SERIALIZED! */
 enum class NodeOperation {
     NONE = 0,
     UNION = 1,

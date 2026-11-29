@@ -1,3 +1,5 @@
+#pragma once
+
 vec3 get_eye_pos(mat4 camera_view_inv) {
     return (camera_view_inv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 }

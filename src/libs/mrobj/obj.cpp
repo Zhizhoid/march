@@ -64,10 +64,10 @@ struct NodePool {
     }
 };
 
-NodePool pool;
-NodeId root_node_id;
-uint32_t next_node_gen = 0;
-ShapeRegistry shape_registry;
+static NodePool pool;
+static NodeId root_node_id;
+static uint32_t next_node_gen = 0;
+static ShapeRegistry shape_registry;
 
 void init() {
     pool.init(NODE_POOL_INIT_CAPACITY);

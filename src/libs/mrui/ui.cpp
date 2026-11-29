@@ -46,13 +46,13 @@ constexpr float VIEWPORT_CAMERA_MOUSE_ORBIT_SPEED = 3.0f * glm::pi<float>();
 constexpr float SCALE_MIN = 0.01f;
 constexpr float SCALE_MAX = std::numeric_limits<float>::max();
 
-EditorState state;
+static EditorState state;
+static settings::SettingsManager settings_manager;
 
 static void init_state() {
     state.to.event_handler_cb = NULL;
 
     state.from.open = true;
-    state.from.log_level_threshold = logs::Level::INFO;
 }
 
 static void dispatch_event(EventType type, void *data) {
@@ -77,6 +77,7 @@ void init() {
     /* TODO: maybe setup logging */
 
     init_state();
+    settings_manager.init(&state.from.settings);
 }
 
 void deinit() {
@@ -190,7 +191,7 @@ struct ObjectTree {
     }
 };
 
-ObjectTree object_tree;
+static ObjectTree object_tree;
 
 /* TODO: don't let adding more nodes than MR_MAX_OBJECTS, also display the current node count */
 static void add_node(obj::NodeType node_type, std::string_view node_name) {
@@ -473,7 +474,7 @@ struct Viewport {
     }
 };
 
-Viewport viewport;
+static Viewport viewport;
 
 static void show_viewport() {
     viewport.show();
@@ -685,7 +686,7 @@ struct ObjectProperties {
 
                 const bool is_selected = shape->id == node_shape_id;
 
-                if (ImGui::Selectable(shape->data.visible_name.c_str(), is_selected) && shape->id != node_shape_id) {
+                if (ImGui::Selectable(shape->data.visible_name.c_str(), is_selected) && !is_selected) {
                     node_shape_id = shape->id;
                     node_attr0 = shape->data.attr0_default;
                     changed = true;
@@ -735,7 +736,7 @@ struct ObjectProperties {
     }
 };
 
-ObjectProperties object_properties;
+static ObjectProperties object_properties;
 
 static void show_object_properties_tab() {
     object_properties.show();
@@ -775,24 +776,6 @@ static void show_main_layout() {
             ImGui::EndChild();
         }
         ImGui::EndTable();
-    }
-}
-
-static void show_menu_log_level_threshold() {
-    // clang-format off
-    constexpr std::array levels = {
-        std::pair{logs::Level::TRACE,   "Trace"},
-        std::pair{logs::Level::DEBUG,   "Debug"},
-        std::pair{logs::Level::INFO,    "Info"},
-        std::pair{logs::Level::WARNING, "Warning"},
-        std::pair{logs::Level::ERROR,   "Error"},
-    };
-    // clang-format on
-
-    for (const auto &[level, label] : levels) {
-        if (ImGui::MenuItem(label, NULL, level == state.from.log_level_threshold)) {
-            state.from.log_level_threshold = level;
-        }
     }
 }
 
@@ -922,12 +905,6 @@ static void handle_shapes_reload() {
 /* TODO: add fullscreen toggle */
 static void show_menu_bar() {
     if (ImGui::BeginMenu("File")) {
-        /* FIXME: should this be in "File" or somewhere else? (probably "Options" or "Settings")*/
-        if (ImGui::BeginMenu("Log level threshold")) {
-            show_menu_log_level_threshold();
-            ImGui::EndMenu();
-        }
-
         if (ImGui::MenuItem("New project")) {
             handle_project_new();
         }
@@ -946,6 +923,10 @@ static void show_menu_bar() {
 
         if (ImGui::MenuItem("Reload project", NULL, false, project::get().state != project::ProjectState::UNSAVED)) {
             handle_shapes_reload();
+        }
+
+        if (ImGui::MenuItem("Settings")) {
+            settings_manager.open();
         }
 
         if (ImGui::MenuItem("Quit")) {
@@ -989,6 +970,7 @@ static void show_main() {
         }
 
         show_main_layout();
+        settings_manager.show();
     }
     ImGui::End();
 }

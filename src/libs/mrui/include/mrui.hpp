@@ -9,6 +9,23 @@ namespace mr::ui {
 
 enum class EventType;
 
+constexpr int MIN_TARGET_FPS = 30;
+constexpr int MAX_TARGET_FPS = 240; /* can go higher with uncapped */
+
+/* WARNING: SERIALIZED! */
+enum class TargetFPSMode {
+    AUTO = 0,     /* deduce cap from monitor refresh rate */
+    CUSTOM = 1,   /* capped */
+    UNCAPPED = 2, /* uncapped */
+};
+
+/* TODO: save and read from config */
+struct EditorSettings {
+    logs::Level log_level_threshold;
+    TargetFPSMode target_fps_mode;
+    int target_fps; /* used in case of CUSTOM */
+};
+
 struct EditorState {
     struct {
         void (*event_handler_cb)(EventType type, void *data);
@@ -16,8 +33,8 @@ struct EditorState {
 
     /* TODO: prabably have command queue instead of this "from" */
     struct {
-        bool open;                       /* false - program should quit, otherwise true */
-        logs::Level log_level_threshold; /* TODO: save and read from config */
+        bool open; /* false - program should quit, otherwise true */
+        EditorSettings settings;
     } from;
 };
 

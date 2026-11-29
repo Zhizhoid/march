@@ -9,8 +9,8 @@ namespace mr::diag {
 
 static int target_fps = 0;
 
-void init(int target_fps) {
-    diag::target_fps = target_fps;
+void set_target_fps(int _target_fps) {
+    target_fps = _target_fps;
 }
 
 /**
@@ -27,7 +27,8 @@ void update_fps(int fps, float frame_time) {
 
     if (cur_time >= next_report_time) {
         next_report_time += FPS_REPORT_INTERVAL;
-        MR_LOG_DEBUG("FPS: %d (target: %d), Frame time: %f", fps, target_fps, frame_time);
+        MR_LOG_DEBUG("FPS: %d (target: %d%s), Frame time: %f", fps, target_fps, (target_fps == 0 ? " (uncapped)" : ""),
+                     frame_time);
     }
 }
 

@@ -12,7 +12,7 @@ using namespace std::string_literals;
 namespace mr::logs {
 
 /* default level threshold is INFO */
-Level level_threshold = Level::INFO;
+static Level level_threshold = Level::INFO;
 
 static const char *level_to_str(Level level) {
     switch (level) {

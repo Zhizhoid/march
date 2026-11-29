@@ -16,13 +16,12 @@ using namespace mr;
 
 constexpr int MR_INITIAL_SCREEN_W = 800;
 constexpr int MR_INITIAL_SCREEN_H = 450;
-constexpr int MR_TARGET_FPS = 180;
 constexpr int MR_MAX_OBJECTS = 256;
 
 /* TODO: add anti-aliasing */
 /* TODO: add tests */
 
-render::Renderer renderer;
+static render::Renderer renderer;
 
 static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
     logs::Level level;
@@ -202,6 +201,40 @@ static void event_handler_cb(ui::EventType type, void *data) {
     }
 }
 
+static ui::TargetFPSMode cur_target_fps_mode = ui::TargetFPSMode::AUTO;
+static int cur_target_fps = 0;
+
+static void set_target_fps(ui::TargetFPSMode mode, int fps) {
+    switch (mode) {
+    case ui::TargetFPSMode::AUTO:
+        fps = GetMonitorRefreshRate(GetCurrentMonitor());
+        break;
+    case ui::TargetFPSMode::UNCAPPED:
+        fps = 0;
+        break;
+    case ui::TargetFPSMode::CUSTOM:
+        /* nothing to do */
+        break;
+    }
+
+    SetTargetFPS(fps);
+    diag::set_target_fps(fps);
+}
+
+static void apply_settings(ui::EditorSettings *settings) {
+    logs::set_level_threshold(ui::get_state()->from.settings.log_level_threshold);
+
+    bool target_fps_settings_changed =
+        cur_target_fps_mode != settings->target_fps_mode ||
+        (cur_target_fps_mode == ui::TargetFPSMode::CUSTOM && cur_target_fps != settings->target_fps);
+
+    if (target_fps_settings_changed) {
+        cur_target_fps_mode = settings->target_fps_mode;
+        cur_target_fps = settings->target_fps;
+        set_target_fps(cur_target_fps_mode, cur_target_fps);
+    }
+}
+
 static void init_window() {
     SetTraceLogCallback(raylib_trace_log_func);
     SetConfigFlags(FLAG_WINDOW_RESIZABLE); /* TODO: fix rendering while resizing */
@@ -209,7 +242,7 @@ static void init_window() {
     /* TODO: show whether project is saved (or modified) in the window title */
     InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "March!");
 
-    SetTargetFPS(MR_TARGET_FPS);
+    set_target_fps(cur_target_fps_mode, cur_target_fps);
     SetExitKey(KEY_NULL);
 }
 
@@ -251,10 +284,7 @@ int main() {
     register_builtin_shapes();
 
     ui::init();
-    diag::init(MR_TARGET_FPS);
-
     renderer.init(MR_MAX_OBJECTS);
-
     ui::get_state()->to.event_handler_cb = event_handler_cb;
 
     while (!WindowShouldClose()) {
@@ -263,7 +293,7 @@ int main() {
         ui::draw_ui();
         EndDrawing();
 
-        logs::set_level_threshold(ui::get_state()->from.log_level_threshold);
+        apply_settings(&ui::get_state()->from.settings);
         diag::update_fps(GetFPS(), GetFrameTime());
 
         if (!ui::get_state()->from.open)

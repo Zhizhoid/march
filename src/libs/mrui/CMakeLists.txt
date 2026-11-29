@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
 
-add_library(mrui ui.cpp ui_helpers.cpp)
+add_library(mrui ui.cpp ui_helpers.cpp ui_settings.cpp)
 target_include_directories(mrui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(mrui PRIVATE project_options mrcommon mrimgui mrlogs mrobj mrmath mrproject nfd)
