@@ -572,13 +572,19 @@ struct ObjectProperties {
         ImGui::PushID(((void *)(intptr_t)obj::get_gen(shown_node->id)));
 
         show_type();
+        ImGui::Separator();
         show_name();
+        ImGui::Separator();
         show_transform();
+        ImGui::Separator();
         show_op();
+        ImGui::Separator();
         show_op_factor();
 
         if (shown_node->type == obj::NodeType::OBJECT) {
+            ImGui::Separator();
             show_shape_id();
+            ImGui::Separator();
             show_attributes();
         }
 
