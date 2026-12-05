@@ -230,7 +230,6 @@ Status Project::save(std::string &error) {
     return save_as(project_path, error);
 }
 
-/* TODO: create project directory with "shapes/" instead of just *.march file */
 Status Project::save_as(std::filesystem::path path, std::string &error) {
     std::string path_str = std::filesystem::absolute(path).string();
 

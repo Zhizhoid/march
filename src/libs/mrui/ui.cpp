@@ -785,16 +785,8 @@ enum class NativeDialogResult {
     ERROR,
 };
 
-/* TODO: maybe worth doing this on a separate thread to not block main thread */
-static NativeDialogResult show_native_dialog_load_project(std::string &path, std::string &error) {
-    constexpr std::array filters = {
-        nfdfilteritem_t{"March project", "march"},
-    };
-
-    NFD::UniquePath nfd_path;
-    nfdresult_t result = NFD::OpenDialog(nfd_path, filters.data(), filters.size());
-
-    switch (result) {
+static NativeDialogResult handle_nfd_result(nfdresult_t result, const NFD::UniquePath &nfd_path, std::string &path, std::string &error) {
+        switch (result) {
     case NFD_ERROR:
         error = NFD::GetError();
         return NativeDialogResult::ERROR;
@@ -810,12 +802,47 @@ static NativeDialogResult show_native_dialog_load_project(std::string &path, std
     }
 }
 
+/* blocks and waits for user input */
+static NativeDialogResult show_native_dialog_project_load(std::string &path, std::string &error) {
+    constexpr std::array filters = {
+        nfdfilteritem_t{"March project", "march"},
+    };
+
+    NFD::UniquePath nfd_path;
+    nfdresult_t result = NFD::OpenDialog(nfd_path, filters.data(), filters.size());
+
+    return handle_nfd_result(result, nfd_path, path, error);
+}
+
+/* blocks and waits for user input */
+/* warns if file already exists (at least on Windows) */
+static NativeDialogResult show_native_dialog_project_save_as(std::string &path, std::string &error) {
+    constexpr std::array filters = {
+        nfdfilteritem_t{"March project", "march"},
+    };
+
+    NFD::UniquePath nfd_path;
+    nfdresult_t result = NFD::SaveDialog(nfd_path, filters.data(), filters.size());
+
+    return handle_nfd_result(result, nfd_path, path, error);
+}
+
 static void handle_project_save_as() {
-    /* TODO: get path to parent directory of the project directory (check if dir with the same dir as project dir
-     * already exists) */
-    /* TODO: warn if path already exists (but project is UNSAVED, not SAVED_DIRTY) */
+    std::string path, dialog_error;
+    NativeDialogResult dialog_ret = show_native_dialog_project_save_as(path, dialog_error);
+
+    if (dialog_ret == NativeDialogResult::ERROR) {
+        MR_LOG_ERROR("Failed to show project save as dialog: %s", dialog_error.data());
+        return;
+    }
+
+    if (dialog_ret == NativeDialogResult::CANCEL) {
+        MR_LOG_DEBUG("Project save as canceled");
+        return;
+    }
+
     EventDataProjectSave evt_data = {
-        .path = "test_project/test_project.march", /* FIXME: placeholder */
+        .path = path,
 
         .out_status = Status::ERROR,
         .out_error = "Unknown error",
@@ -825,7 +852,7 @@ static void handle_project_save_as() {
 
     /* TODO: show errors better, especially file related ones */
     if (evt_data.out_status != Status::OK) {
-        MR_LOG_ERROR("Failed to save project: %s", evt_data.out_error.data());
+        MR_LOG_ERROR("Failed to save project as: %s", evt_data.out_error.data());
     }
 }
 
@@ -855,10 +882,10 @@ static void handle_project_load() {
     /* TODO: if project is unsaved, ask for confirmation */
 
     std::string path, dialog_error;
-    NativeDialogResult dialog_ret = show_native_dialog_load_project(path, dialog_error);
+    NativeDialogResult dialog_ret = show_native_dialog_project_load(path, dialog_error);
 
     if (dialog_ret == NativeDialogResult::ERROR) {
-        MR_LOG_ERROR("Failed to show directory dialog project: %s", dialog_error.data());
+        MR_LOG_ERROR("Failed to show project load dialog: %s", dialog_error.data());
         return;
     }
 
