@@ -7,6 +7,7 @@
 #include <mrrender.hpp>
 #include <mrui.hpp>
 
+#include <cassert>
 #include <raylib.h>
 #include <rlgl.h>
 
@@ -201,11 +202,24 @@ static void event_handler_cb(ui::EventType type, void *data) {
     }
 }
 
+static bool target_fps_settings_changed = true;
 static ui::TargetFPSMode cur_target_fps_mode = ui::TargetFPSMode::AUTO;
 static int cur_target_fps = 0;
+static int last_set_target_fps = -1;
 
-static void set_target_fps(ui::TargetFPSMode mode, int fps) {
-    switch (mode) {
+static void set_target_fps(int fps) {
+    SetTargetFPS(fps);
+    diag::set_target_fps(fps);
+    last_set_target_fps = fps;
+}
+
+static void update_target_fps() {
+    if (!(target_fps_settings_changed || cur_target_fps_mode == ui::TargetFPSMode::AUTO))
+        return;
+
+    int fps;
+
+    switch (cur_target_fps_mode) {
     case ui::TargetFPSMode::AUTO:
         fps = GetMonitorRefreshRate(GetCurrentMonitor());
         break;
@@ -213,25 +227,36 @@ static void set_target_fps(ui::TargetFPSMode mode, int fps) {
         fps = 0;
         break;
     case ui::TargetFPSMode::CUSTOM:
-        /* nothing to do */
+        fps = cur_target_fps;
         break;
     }
 
-    SetTargetFPS(fps);
-    diag::set_target_fps(fps);
+    /* always set if settings changed */
+    if (target_fps_settings_changed) {
+        MR_LOG_DEBUG("Setting target FPS (%d -> %d) because settings changed", last_set_target_fps, fps);
+        set_target_fps(fps);
+        target_fps_settings_changed = false;
+        return;
+    }
+
+    assert(cur_target_fps_mode == ui::TargetFPSMode::AUTO);
+
+    if (fps != last_set_target_fps) {
+        MR_LOG_DEBUG("Setting target FPS (%d -> %d) because monitor refrech rate changed", last_set_target_fps, fps);
+        set_target_fps(fps);
+    }
 }
 
 static void apply_settings(ui::EditorSettings *settings) {
     logs::set_level_threshold(ui::get_state()->from.settings.log_level_threshold);
 
-    bool target_fps_settings_changed =
+    target_fps_settings_changed =
         cur_target_fps_mode != settings->target_fps_mode ||
         (cur_target_fps_mode == ui::TargetFPSMode::CUSTOM && cur_target_fps != settings->target_fps);
 
     if (target_fps_settings_changed) {
         cur_target_fps_mode = settings->target_fps_mode;
         cur_target_fps = settings->target_fps;
-        set_target_fps(cur_target_fps_mode, cur_target_fps);
     }
 }
 
@@ -242,7 +267,7 @@ static void init_window() {
     /* TODO: show whether project is saved (or modified) in the window title */
     InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "March!");
 
-    set_target_fps(cur_target_fps_mode, cur_target_fps);
+    update_target_fps();
     SetExitKey(KEY_NULL);
 }
 
@@ -294,6 +319,7 @@ int main() {
         EndDrawing();
 
         apply_settings(&ui::get_state()->from.settings);
+        update_target_fps();
         diag::update_fps(GetFPS(), GetFrameTime());
 
         if (!ui::get_state()->from.open)
