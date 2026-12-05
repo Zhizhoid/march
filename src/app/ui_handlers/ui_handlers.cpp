@@ -2,6 +2,8 @@
 
 #include <mrproject.hpp>
 #include <mrrender.hpp>
+#include <mrui.hpp>
+#include <raylib.h>
 
 namespace mr::ui_handlers {
 
@@ -113,6 +115,29 @@ static void handle_shapes_reload(ui::EventDataProjectReload *data) {
     renderer->reload_shaders();
 }
 
+static void handle_render_image(ui::EventDataRenderImage *data) {
+    /* TODO: add selecting resolution */
+    /* TODO: add selecting camera settings for rendering */
+    RenderTexture texture = LoadRenderTexture(1920, 1080);
+
+    renderer->render_to_texture(texture);
+    Image image = LoadImageFromTexture(texture.texture);
+
+    UnloadRenderTexture(texture);
+
+    ImageFlipVertical(&image);
+    bool ret = ExportImage(image, data->path.c_str());
+
+    UnloadImage(image);
+
+    if (ret) {
+        data->out_status = Status::OK;
+    } else {
+        data->out_status = Status::ERROR;
+        data->out_error = "Failed to render image";
+    }
+}
+
 void init(render::Renderer *_renderer) {
     renderer = _renderer;
 }
@@ -145,6 +170,9 @@ void event_handler_cb(ui::EventType type, void *data) {
         break;
     case ui::EventType::PROJECT_RELOAD:
         handle_shapes_reload((ui::EventDataProjectReload *)data);
+        break;
+    case ui::EventType::RENDER_IMAGE:
+        handle_render_image((ui::EventDataRenderImage *)data);
         break;
 
     default:

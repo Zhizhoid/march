@@ -55,6 +55,7 @@ enum class EventType {
     PROJECT_LOAD,
     PROJECT_NEW,
     PROJECT_RELOAD,
+    RENDER_IMAGE,
 };
 
 /* TODO: use obj::NodeRef instead of obj::NodeId */
@@ -129,6 +130,13 @@ struct EventDataProjectLoad {
 /* EventDataProjectNew is not needed */
 
 struct EventDataProjectReload {
+    Status out_status;
+    std::string out_error;
+};
+
+struct EventDataRenderImage {
+    std::string path;
+
     Status out_status;
     std::string out_error;
 };

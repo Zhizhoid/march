@@ -34,6 +34,7 @@ class Renderer {
 
     void render();
     RenderTexture2D &get_render_texture();
+    void render_to_texture(RenderTexture2D &custom_texture); /* render to custom texture */
 
     obj::NodeRef select_node(glm::vec2 p);
 

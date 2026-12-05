@@ -791,8 +791,9 @@ enum class NativeDialogResult {
     ERROR,
 };
 
-static NativeDialogResult handle_nfd_result(nfdresult_t result, const NFD::UniquePath &nfd_path, std::string &path, std::string &error) {
-        switch (result) {
+static NativeDialogResult handle_nfd_result(nfdresult_t result, const NFD::UniquePath &nfd_path, std::string &path,
+                                            std::string &error) {
+    switch (result) {
     case NFD_ERROR:
         error = NFD::GetError();
         return NativeDialogResult::ERROR;
@@ -825,6 +826,19 @@ static NativeDialogResult show_native_dialog_project_load(std::string &path, std
 static NativeDialogResult show_native_dialog_project_save_as(std::string &path, std::string &error) {
     constexpr std::array filters = {
         nfdfilteritem_t{"March project", "march"},
+    };
+
+    NFD::UniquePath nfd_path;
+    nfdresult_t result = NFD::SaveDialog(nfd_path, filters.data(), filters.size());
+
+    return handle_nfd_result(result, nfd_path, path, error);
+}
+
+/* blocks and waits for user input */
+/* warns if file already exists (at least on Windows) */
+static NativeDialogResult show_native_dialog_render_image_destination(std::string &path, std::string &error) {
+    constexpr std::array filters = {
+        nfdfilteritem_t{"PNG", "png"},
     };
 
     NFD::UniquePath nfd_path;
@@ -935,6 +949,35 @@ static void handle_shapes_reload() {
     }
 }
 
+static void handle_render_image() {
+    std::string path, dialog_error;
+    NativeDialogResult dialog_ret = show_native_dialog_render_image_destination(path, dialog_error);
+
+    if (dialog_ret == NativeDialogResult::ERROR) {
+        MR_LOG_ERROR("Failed to show render image destination dialog: %s", dialog_error.data());
+        return;
+    }
+
+    if (dialog_ret == NativeDialogResult::CANCEL) {
+        MR_LOG_DEBUG("Render image canceled");
+        return;
+    }
+
+    EventDataRenderImage evt_data = {
+        .path = path,
+
+        .out_status = Status::ERROR,
+        .out_error = "Unknown error",
+    };
+
+    dispatch_event(EventType::RENDER_IMAGE, &evt_data);
+
+    /* TODO: show errors better, especially file related ones */
+    if (evt_data.out_status != Status::OK) {
+        MR_LOG_ERROR("Failed to render image: %s", evt_data.out_error.data());
+    }
+}
+
 /* TODO: add fullscreen toggle */
 static void show_menu_bar() {
     if (ImGui::BeginMenu("File")) {
@@ -967,6 +1010,14 @@ static void show_menu_bar() {
         }
 
         /* TODO: more options */
+
+        ImGui::EndMenu();
+    }
+
+    if (ImGui::BeginMenu("Render")) {
+        if (ImGui::MenuItem("Render image")) {
+            handle_render_image();
+        }
 
         ImGui::EndMenu();
     }

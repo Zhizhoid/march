@@ -206,12 +206,6 @@ void Renderer::reload_shaders() {
         status = RendererStatus::INVALID_SHADERS;
     else if (init_shader_compute(status_error) != Status::OK)
         status = RendererStatus::INVALID_SHADERS;
-
-    /* TODO: if an abstraction layer around shaders was added,
-     * it could set uniform values from previously loaded shader on reload, so this could be skipped */
-    glm::vec2 resolution = glm::vec2(render_texture.texture.width, render_texture.texture.height);
-    SetShaderValue(shader_render, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
-    set_raw_shader_uniform(compute_program, compute_u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
 }
 
 void Renderer::flush_objects() {
@@ -241,10 +235,6 @@ void Renderer::set_render_texture_resolution(int w, int h) {
         UnloadRenderTexture(render_texture);
 
     render_texture = LoadRenderTexture(w, h);
-
-    glm::vec2 resolution = glm::vec2(w, h);
-    SetShaderValue(shader_render, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
-    set_raw_shader_uniform(compute_program, compute_u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
 }
 
 static Matrix mat4_to_raylib_matrix(const glm::mat4 &m) {
@@ -261,15 +251,22 @@ void Renderer::set_camera(const glm::mat4 &view, float fovy) {
     set_raw_shader_uniform(compute_program, compute_u_camera_fovy_loc, &fovy, SHADER_UNIFORM_FLOAT);
 }
 
-void Renderer::render() {
-    BeginTextureMode(render_texture);
+void Renderer::render_to_texture(RenderTexture2D &custom_texture) {
+    glm::vec2 resolution(custom_texture.texture.width, custom_texture.texture.height);
+    SetShaderValue(shader_render, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
+
+    BeginTextureMode(custom_texture);
 
     BeginShaderMode(shader_render);
     ClearBackground(WHITE);
-    DrawRectangle(0, 0, render_texture.texture.width, render_texture.texture.height, WHITE);
+    DrawRectangle(0, 0, custom_texture.texture.width, custom_texture.texture.height, WHITE);
     EndShaderMode();
 
     EndTextureMode();
+}
+
+void Renderer::render() {
+    render_to_texture(render_texture);
 }
 
 RenderTexture2D &Renderer::get_render_texture() {
@@ -277,6 +274,9 @@ RenderTexture2D &Renderer::get_render_texture() {
 }
 
 obj::NodeRef Renderer::select_node(glm::vec2 p) {
+    glm::vec2 resolution(render_texture.texture.width, render_texture.texture.height);
+    set_raw_shader_uniform(compute_program, compute_u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
+
     glm::vec2 query_screen_point(p.x, (float)render_texture.texture.height - p.y);
     set_raw_shader_uniform(compute_program, compute_u_query_screen_point_loc, &query_screen_point, SHADER_UNIFORM_VEC2);
 
