@@ -1,0 +1,9 @@
+#include <mrui.hpp>
+#include <mrrender.hpp>
+
+namespace mr::ui_handlers {
+
+void init(render::Renderer *renderer);
+void event_handler_cb(ui::EventType type, void *data);
+
+} // namespace mr::ui_handlers

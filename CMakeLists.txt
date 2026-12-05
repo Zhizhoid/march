@@ -38,7 +38,12 @@ add_subdirectory(src/libs/mrshpp)
 add_subdirectory(src/libs/mrproject)
 
 # main executable
-add_executable(march src/main.cpp)
+add_executable(march
+    src/main.cpp
+
+    src/app/builtins/builtins.cpp
+    src/app/ui_handlers/ui_handlers.cpp
+)
 target_link_libraries(march PRIVATE
     project_options
 

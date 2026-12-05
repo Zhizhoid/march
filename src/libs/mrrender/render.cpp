@@ -158,7 +158,6 @@ void Renderer::deinit_shader_compute() {
     compute_program = 0;
 }
 
-/* TODO: add reloading shaders */
 void Renderer::init(size_t max_object_count) {
     status = RendererStatus::OK;
 
