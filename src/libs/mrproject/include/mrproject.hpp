@@ -12,7 +12,8 @@ enum class ProjectState {
     SAVED_CLEAN,
 };
 
-struct Project {
+class Project {
+  public:
     ProjectState state = ProjectState::UNSAVED;
     std::filesystem::path project_path;
     obj::ShapeSet shape_set_local;
@@ -24,6 +25,8 @@ struct Project {
     Status load(std::filesystem::path path, std::string &error);
     void clear();
     Status reload(std::string &error);
+
+  private:
     Status reload_local_shapes(std::string &error);
 };
 

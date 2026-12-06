@@ -47,6 +47,11 @@ constexpr float VIEWPORT_CAMERA_MOUSE_ORBIT_SPEED = 3.0f * glm::pi<float>();
 constexpr float SCALE_MIN = 0.01f;
 constexpr float SCALE_MAX = std::numeric_limits<float>::max();
 
+/* TODO: maybe move to mrsettings (or whatever the lib will be called)? */
+constexpr int RENDER_RESOLUTION_DIM_MIN = 4;
+constexpr int RENDER_RESOLUTION_DIM_MAX = 65536;
+constexpr glm::ivec2 RENDER_RESOLUTION_DEFAULT = glm::ivec2(1920, 1080);
+
 static EditorState state;
 static settings::SettingsManager settings_manager;
 
@@ -268,8 +273,8 @@ struct Viewport {
 
     glm::vec2 viewport_resolution;
     float camera_fovy = glm::radians(45.0f); /* TODO: make configurable */
-    float camera_z_near = 0.1f;              /* TODO: make configurable */
-    float camera_z_far = 1000.0f;            /* TODO: make configurable */
+    float camera_z_near = 0.1f;              /* TODO: maybe make configurable? */
+    float camera_z_far = 1000.0f;            /* TODO: maybe make configurable? */
     glm::mat4 proj;
 
   public:
@@ -316,7 +321,7 @@ struct Viewport {
             /* TODO: maybe fit differently, so that there is no empth space */
             rlImGuiImageRenderTextureFit(viewport_texture, true);
         } else {
-            ImGui::Text("Viewport texture is not available: %s", evt_data.out_error.c_str());
+            ImGui::TextWrapped("Viewport texture is not available: %s", evt_data.out_error.c_str());
         }
     }
 
@@ -559,7 +564,8 @@ struct ObjectProperties {
         }
 
         if (!shown_node.exists()) {
-            ImGui::TextWrapped("Select something to view its properties");
+            ImGui::TextWrapped("Nothing is selected");
+            ImGui::SetItemTooltip("Select something to view its properties");
             return;
         }
 
@@ -615,21 +621,26 @@ struct ObjectProperties {
 
         ImGui::Text("Position:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##pos", (float *)&node_ui_transform.pos, 0.05, 0, 0, fs, flags) || ImGui::IsItemDeactivated())
+        if (ImGui::DragFloat3("##pos", (float *)&node_ui_transform.pos, 0.05, 0, 0, fs, flags) ||
+            ImGui::IsItemDeactivated()) {
             transform_updated = true;
+        }
 
         /* FIXME: y axis value is initially displayed as -0 for some reason */
         ImGui::Text("Rotation:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##rot", (float *)&node_ui_transform.rot_euler_degrees, 1, 0, 0, fs, flags) || ImGui::IsItemDeactivated()) {
+        if (ImGui::DragFloat3("##rot", (float *)&node_ui_transform.rot_euler_degrees, 1, 0, 0, fs, flags) ||
+            ImGui::IsItemDeactivated()) {
             node_ui_transform = node_ui_transform.normalize();
             transform_updated = true;
         }
 
         ImGui::Text("Scale:");
         ImGui::SameLine();
-        if (ImGui::DragFloat("##scale", (float *)&node_ui_transform.scale, 0.05, SCALE_MIN, SCALE_MAX, fs, flags) || ImGui::IsItemDeactivated())
+        if (ImGui::DragFloat("##scale", (float *)&node_ui_transform.scale, 0.05, SCALE_MIN, SCALE_MAX, fs, flags) ||
+            ImGui::IsItemDeactivated()) {
             transform_updated = true;
+        }
 
         if (transform_updated && !selection_changed && !shown_node_transform_manipulated) {
             changed = true;
@@ -732,8 +743,34 @@ struct ObjectProperties {
 
 static ObjectProperties object_properties;
 
-static void show_object_properties_tab() {
-    object_properties.show();
+/* TODO: maybe add moving/rotating camera as an object in space (and previewing it's view) */
+/* TODO: make this part of the saved project configuration, like object properties */
+struct RenderProperties {
+    glm::ivec2 resolution = RENDER_RESOLUTION_DEFAULT; /* TODO: use */
+
+    void show() {
+        ImGui::Text("Resolution:");
+        ImGui::SameLine();
+        ImGui::DragInt2("##resolution", (int *)&resolution, 1.0f, RENDER_RESOLUTION_DIM_MIN, RENDER_RESOLUTION_DIM_MAX,
+                        "%d px");
+    }
+};
+
+static RenderProperties render_properties;
+
+static void show_inspector_tab() {
+    if (ImGui::BeginTabBar("##inspector_tab_bar")) {
+        if (ImGui::BeginTabItem("Object")) {
+            object_properties.show();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Render")) {
+            render_properties.show();
+            ImGui::EndTabItem();
+        }
+
+        ImGui::EndTabBar();
+    }
 }
 
 /* TODO: maybe define minimum width for columns */
@@ -750,7 +787,7 @@ static void show_main_layout() {
     if (ImGui::BeginTable("main_layout", 3, table_flags)) {
         ImGui::TableSetupColumn("column_objects_tab", ImGuiTableColumnFlags_WidthFixed, 250);
         ImGui::TableSetupColumn("column_viewport", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("column_object_properties_tab", ImGuiTableColumnFlags_WidthFixed, 250);
+        ImGui::TableSetupColumn("column_inspector_tab", ImGuiTableColumnFlags_WidthFixed, 250);
 
         ImGui::TableNextRow();
 
@@ -769,8 +806,8 @@ static void show_main_layout() {
         }
 
         if (ImGui::TableSetColumnIndex(2)) {
-            if (ImGui::BeginChild("Object properties###object_properties_tab", ImVec2(0, 0))) {
-                show_object_properties_tab(); /* depends on show_objects_tab() */
+            if (ImGui::BeginChild("Object properties###inspector_tab", ImVec2(0, 0))) {
+                show_inspector_tab(); /* depends on show_objects_tab() */
             }
             ImGui::EndChild();
         }
@@ -1063,9 +1100,6 @@ void draw_ui() {
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(0, 0));
     show_main();
     ImGui::PopStyleVar();
-
-    /* TODO: remove */
-    // ImGui::ShowDemoWindow(NULL);
 
     rlImGuiEnd();
 }
