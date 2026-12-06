@@ -17,7 +17,7 @@ struct Project {
     std::filesystem::path project_path;
     obj::ShapeSet shape_set_local;
 
-    void mark_dirty();
+    void mark_dirty(); /* TODO */
 
     Status save(std::string &error);
     Status save_as(std::filesystem::path path, std::string &error);

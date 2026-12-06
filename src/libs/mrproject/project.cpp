@@ -249,6 +249,12 @@ Status Project::save_as(std::filesystem::path path, std::string &error) {
 
     std::string j_str = j.dump(1, '\t');
     fout << j_str << "\n";
+
+    if (!fout) {
+        error = std::format("Failed to write to file: {}", path_str);
+        return Status::ERROR;
+    }
+
     fout.close();
 
     state = ProjectState::SAVED_CLEAN;
@@ -385,7 +391,7 @@ static Status load_shape(Project &proj, const std::filesystem::path &shape_dir_p
 
     /* some basic validation */
     if (shape_data.code.empty()) {
-        error = std::format("Shape code is empty: {}", shape_data.code);
+        error = std::format("Shape code is empty: {}", shape_code_path_str);
         return Status::ERROR;
     }
 
