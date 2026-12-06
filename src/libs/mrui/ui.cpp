@@ -615,31 +615,24 @@ struct ObjectProperties {
 
         ImGui::Text("Position:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##pos", (float *)&node_ui_transform.pos, 0.05, 0, 0, fs, flags))
+        if (ImGui::DragFloat3("##pos", (float *)&node_ui_transform.pos, 0.05, 0, 0, fs, flags) || ImGui::IsItemDeactivated())
             transform_updated = true;
 
         /* FIXME: y axis value is initially displayed as -0 for some reason */
         ImGui::Text("Rotation:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##rot", (float *)&node_ui_transform.rot_euler_degrees, 1, 0, 0, fs, flags)) {
+        if (ImGui::DragFloat3("##rot", (float *)&node_ui_transform.rot_euler_degrees, 1, 0, 0, fs, flags) || ImGui::IsItemDeactivated()) {
             node_ui_transform = node_ui_transform.normalize();
             transform_updated = true;
         }
 
         ImGui::Text("Scale:");
         ImGui::SameLine();
-        if (ImGui::DragFloat("##scale", (float *)&node_ui_transform.scale, 0.05, SCALE_MIN, SCALE_MAX, fs, flags))
-            transform_updated = true;
-
-        if (ImGui::IsItemDeactivated())
+        if (ImGui::DragFloat("##scale", (float *)&node_ui_transform.scale, 0.05, SCALE_MIN, SCALE_MAX, fs, flags) || ImGui::IsItemDeactivated())
             transform_updated = true;
 
         if (transform_updated && !selection_changed && !shown_node_transform_manipulated) {
-            if (transform_updated) {
-                changed = true;
-            } else {
-                change_on_deact_if_needed();
-            }
+            changed = true;
         }
     }
 

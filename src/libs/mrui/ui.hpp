@@ -1,3 +1,5 @@
+#pragma once
+
 #include <glm/glm.hpp>
 #include <imgui.h>
 #include <mrui.hpp>

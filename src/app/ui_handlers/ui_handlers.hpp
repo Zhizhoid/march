@@ -1,5 +1,7 @@
-#include <mrui.hpp>
+#pragma once
+
 #include <mrrender.hpp>
+#include <mrui.hpp>
 
 namespace mr::ui_handlers {
 

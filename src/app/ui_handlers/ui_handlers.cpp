@@ -1,5 +1,6 @@
 #include "ui_handlers.hpp"
 
+#include <cassert>
 #include <mrproject.hpp>
 #include <mrrender.hpp>
 #include <mrui.hpp>

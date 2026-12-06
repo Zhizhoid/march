@@ -28,7 +28,7 @@ constexpr int MR_MAX_OBJECTS = 256;
 static render::Renderer renderer;
 
 static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
-    logs::Level level;
+    logs::Level level = logs::Level::ERROR;
     const char *tag = "UNKNOWN_MESSAGE_TYPE";
 
     switch (msgType) {
@@ -109,7 +109,7 @@ static void update_target_fps() {
 }
 
 static void apply_settings(ui::EditorSettings *settings) {
-    logs::set_level_threshold(ui::get_state()->from.settings.log_level_threshold);
+    logs::set_level_threshold(settings->log_level_threshold);
 
     target_fps_settings_changed =
         cur_target_fps_mode != settings->target_fps_mode ||

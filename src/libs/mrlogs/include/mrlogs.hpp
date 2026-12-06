@@ -23,17 +23,17 @@ void dump(Level level, const char *header, const glm::mat4 &m);
 
 } // namespace mr::logs
 
-#define MR_LOG_TRACE(format_str, ...) logs::log(logs::Level::TRACE, format_str __VA_OPT__(, ) __VA_ARGS__)
-#define MR_LOG_DEBUG(format_str, ...) logs::log(logs::Level::DEBUG, format_str __VA_OPT__(, ) __VA_ARGS__)
-#define MR_LOG_INFO(format_str, ...) logs::log(logs::Level::INFO, format_str __VA_OPT__(, ) __VA_ARGS__)
-#define MR_LOG_WARNING(format_str, ...) logs::log(logs::Level::WARNING, format_str __VA_OPT__(, ) __VA_ARGS__)
-#define MR_LOG_ERROR(format_str, ...) logs::log(logs::Level::ERROR, format_str __VA_OPT__(, ) __VA_ARGS__)
+#define MR_LOG_TRACE(format_str, ...) mr::logs::log(mr::logs::Level::TRACE, format_str __VA_OPT__(, ) __VA_ARGS__)
+#define MR_LOG_DEBUG(format_str, ...) mr::logs::log(mr::logs::Level::DEBUG, format_str __VA_OPT__(, ) __VA_ARGS__)
+#define MR_LOG_INFO(format_str, ...) mr::logs::log(mr::logs::Level::INFO, format_str __VA_OPT__(, ) __VA_ARGS__)
+#define MR_LOG_WARNING(format_str, ...) mr::logs::log(mr::logs::Level::WARNING, format_str __VA_OPT__(, ) __VA_ARGS__)
+#define MR_LOG_ERROR(format_str, ...) mr::logs::log(mr::logs::Level::ERROR, format_str __VA_OPT__(, ) __VA_ARGS__)
 
-#define MR_LOG_DUMP_TRACE(header, x) logs::dump(logs::Level::TRACE, header, x)
-#define MR_LOG_DUMP_DEBUG(header, x) logs::dump(logs::Level::DEBUG, header, x)
-#define MR_LOG_DUMP_INFO(header, x) logs::dump(logs::Level::INFO, header, x)
-#define MR_LOG_DUMP_WARNING(header, x) logs::dump(logs::Level::WARNING, header, x)
-#define MR_LOG_DUMP_ERROR(header, x) logs::dump(logs::Level::ERROR, header, x)
+#define MR_LOG_DUMP_TRACE(header, x) mr::logs::dump(mr::logs::Level::TRACE, header, x)
+#define MR_LOG_DUMP_DEBUG(header, x) mr::logs::dump(mr::logs::Level::DEBUG, header, x)
+#define MR_LOG_DUMP_INFO(header, x) mr::logs::dump(mr::logs::Level::INFO, header, x)
+#define MR_LOG_DUMP_WARNING(header, x) mr::logs::dump(mr::logs::Level::WARNING, header, x)
+#define MR_LOG_DUMP_ERROR(header, x) mr::logs::dump(mr::logs::Level::ERROR, header, x)
 
 #define MR_LOG_FS_SV "%.*s"
 #define MR_LOG_ARG_SV(sv) (int)sv.size(), sv.data()

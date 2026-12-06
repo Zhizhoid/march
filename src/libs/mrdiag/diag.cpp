@@ -9,7 +9,7 @@ namespace mr::diag {
 
 static int target_fps = 0;
 
-void set_target_fps(int _target_fps) {
+void    set_target_fps(int _target_fps) {
     target_fps = _target_fps;
 }
 
