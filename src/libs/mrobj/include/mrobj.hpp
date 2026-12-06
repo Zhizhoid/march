@@ -198,7 +198,7 @@ struct NodeRef {
     constexpr bool operator!=(NodeRef other);
 
     static constexpr NodeRef null();
-    constexpr bool is_null();
+    constexpr bool is_null(); /* prefer using exists() */
 
     constexpr NodeRef get_prev_child();
     constexpr NodeRef get_next_child();

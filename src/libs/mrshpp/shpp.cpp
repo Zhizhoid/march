@@ -31,8 +31,12 @@ Status IncludeMap::add_sv(const std::string &key, std::string_view str) {
     return Status::OK;
 }
 
+static inline bool is_whitespace(char c) {
+    return std::isspace((unsigned char)c);
+}
+
 static inline void skip_whitespace(size_t &i, const std::string_view &line) {
-    while (i < line.size() && std::isspace(line[i]))
+    while (i < line.size() && is_whitespace(line[i]))
         i++;
 }
 
@@ -72,7 +76,7 @@ static LineType parse_pragma(size_t &i, std::string_view line, std::string &erro
     if (line.substr(i).starts_with("once")) {
         i += MR_SHPP_CONST_STRLEN("once");
 
-        if (i < line.size() && !std::isspace(line[i]))
+        if (i < line.size() && !is_whitespace(line[i]))
             return LineType::REGULAR;
 
         /* ignoring everyghing after "once" */
@@ -105,7 +109,7 @@ static LineType parse_line(std::string_view line, std::string &include_key, std:
     if (line.substr(i).starts_with("pragma")) {
         i += MR_SHPP_CONST_STRLEN("pragma");
 
-        if (i < line.size() && !std::isspace(line[i]))
+        if (i < line.size() && !is_whitespace(line[i]))
             return LineType::REGULAR;
 
         skip_whitespace(i, line);
@@ -156,9 +160,6 @@ static Status preprocess(std::ostream &fout, std::string_view sin, IncludeMap &i
     while (!ctx.st.empty()) {
         auto &[key, text, line_idx] = ctx.st.top();
 
-        size_t line_end_idx = text.find_first_of('\n');
-        std::string_view line = text.substr(0, line_end_idx);
-
         if (text.size() == 0) {
             ctx.st.pop();
 
@@ -170,9 +171,12 @@ static Status preprocess(std::ostream &fout, std::string_view sin, IncludeMap &i
             continue;
         }
 
+        size_t line_end_idx = text.find_first_of('\n');
+        std::string_view line = text.substr(0, line_end_idx);
+
         std::string include_key, line_error;
 
-        switch (parse_line(line, include_key, error)) {
+        switch (parse_line(line, include_key, line_error)) {
         case LineType::MALFORMED:
             error = std::format("Parse error in file \"{}\" at line {}: {}: ", key, line_idx, line_error);
             return Status::ERROR;
@@ -194,11 +198,20 @@ static Status preprocess(std::ostream &fout, std::string_view sin, IncludeMap &i
         }
 
         size_t new_line_start_idx = line_end_idx;
-        if (new_line_start_idx != std::string_view::npos)
+        if (new_line_start_idx != std::string_view::npos) {
             new_line_start_idx++;
 
-        text = text.substr(new_line_start_idx);
-        line_idx++;
+            if (new_line_start_idx == text.size())
+                new_line_start_idx = std::string_view::npos;
+        }
+
+        if (new_line_start_idx != std::string_view::npos) {
+            text = text.substr(new_line_start_idx);
+            line_idx++;
+        } else {
+            text = {};
+            /* no need to update line_idx */
+        }
     }
 
     return Status::OK;

@@ -85,11 +85,11 @@ void deinit() {
     rlImGuiShutdown();
 }
 
+/* TODO: add multi-selection */
+obj::NodeRef selected_node = obj::NodeRef::null();
+
 /* TODO: maybe handle objects with missing shapes */
 struct ObjectTree {
-    /* TODO: add multi-selection */
-    obj::NodeRef selected_node = obj::NodeRef::null();
-
   private:
     obj::NodeRef node_to_delete = obj::NodeRef::null();
 
@@ -104,7 +104,7 @@ struct ObjectTree {
 
         handle_shortcuts();
 
-        if (!node_to_delete.is_null()) {
+        if (node_to_delete.exists()) {
             if (selected_node == node_to_delete) {
                 selected_node = obj::NodeRef::null();
             }
@@ -119,15 +119,11 @@ struct ObjectTree {
         }
     }
 
-    void set_selected_node(obj::NodeRef node) {
-        selected_node = node;
-    }
-
   private:
     void handle_shortcuts() {
         /* TODO: maybe this shortcut should be on the main window and not ImGuiInputFlags_RouteGlobal */
         if (ImGui::Shortcut(ImGuiKey_Delete, ImGuiInputFlags_RouteGlobal)) {
-            if (!selected_node.is_null()) {
+            if (selected_node.exists()) {
                 /* could delete right away but schedule for consistency with delete via button */
                 schedule_node_delete(selected_node);
             }
@@ -195,11 +191,10 @@ static ObjectTree object_tree;
 
 /* TODO: don't let adding more nodes than MR_MAX_OBJECTS, also display the current node count */
 static void add_node(obj::NodeType node_type, std::string_view node_name) {
-    obj::NodeRef selected_node = object_tree.selected_node;
     obj::SceneRef parent;
     obj::NodeId prev_child_id;
 
-    if (selected_node.is_null()) {
+    if (!selected_node.exists()) {
         parent = obj::SceneRef(obj::get_root_node_id());
         prev_child_id = parent->data.scene.last_child_id;
     } else if (selected_node->type == obj::NodeType::SCENE) {
@@ -221,7 +216,7 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
 
     dispatch_event(EventType::NODE_CREATE, &evt_data);
 
-    object_tree.selected_node = obj::NodeRef(evt_data.out_new_node_id);
+    selected_node = obj::NodeRef(evt_data.out_new_node_id);
 }
 
 static void show_objects_tab() {
@@ -365,7 +360,7 @@ struct Viewport {
     bool show_node_manipulate_guizmo() {
         manipulated_node = obj::NodeRef::null();
 
-        obj::NodeRef node = object_tree.selected_node;
+        obj::NodeRef node = selected_node;
 
         if (!node.exists())
             return false;
@@ -470,7 +465,7 @@ struct Viewport {
         dispatch_event(EventType::VIEWPORT_SELECT_NODE, &evt_data);
 
         /* if clicked on nothing - remove selection */
-        object_tree.set_selected_node(evt_data.out_node);
+        selected_node = evt_data.out_node;
     }
 };
 
@@ -519,11 +514,11 @@ struct ObjectProperties {
   public:
     /* TODO: add padding, other style fixes */
     void show() {
-        selection_changed = shown_node != object_tree.selected_node;
+        selection_changed = shown_node != selected_node;
 
         if (selection_changed) {
             obj::NodeRef prev_shown_node = shown_node;
-            shown_node = object_tree.selected_node;
+            shown_node = selected_node;
 
             /* previously shown node might already be deleted */
             if (prev_shown_node.exists()) {
@@ -556,7 +551,7 @@ struct ObjectProperties {
         }
 
         shown_node_transform_manipulated =
-            !viewport.manipulated_node.is_null() && viewport.manipulated_node == shown_node;
+            viewport.manipulated_node.exists() && viewport.manipulated_node == shown_node;
 
         if (shown_node_transform_manipulated) {
             node_ui_transform = NodeUiTransform(shown_node->get_transform());
@@ -711,8 +706,7 @@ struct ObjectProperties {
     /* TODO: make shape parameters be defined in shape.json and show them instead of attr0 */
     void show_attributes() {
         ImGui::Text("Operation smoothness:");
-        if (ImGui::DragFloat4("##op_factor", (float *)&node_attr0, 0.01, 0, 0, "%.3f",
-                              ImGuiSliderFlags_NoRoundToFormat)) {
+        if (ImGui::DragFloat4("##attr0", (float *)&node_attr0, 0.01, 0, 0, "%.3f", ImGuiSliderFlags_NoRoundToFormat)) {
             changed = true;
         } else {
             change_on_deact_if_needed();
@@ -754,6 +748,11 @@ static void show_main_layout() {
     ImGuiTableFlags table_flags =
         ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV;
 
+    /* handle selected node being deleted, e.g. when loading project */
+    if (!selected_node.exists()) {
+        selected_node = obj::NodeRef::null();
+    }
+
     if (ImGui::BeginTable("main_layout", 3, table_flags)) {
         ImGui::TableSetupColumn("column_objects_tab", ImGuiTableColumnFlags_WidthFixed, 250);
         ImGui::TableSetupColumn("column_viewport", ImGuiTableColumnFlags_WidthStretch);
@@ -794,9 +793,11 @@ enum class NativeDialogResult {
 static NativeDialogResult handle_nfd_result(nfdresult_t result, const NFD::UniquePath &nfd_path, std::string &path,
                                             std::string &error) {
     switch (result) {
-    case NFD_ERROR:
-        error = NFD::GetError();
+    case NFD_ERROR: {
+        const char *nfd_error = NFD::GetError();
+        error = (nfd_error == NULL ? "Unknown error" : nfd_error);
         return NativeDialogResult::ERROR;
+    }
     case NFD_OKAY:
         path = nfd_path.get();
         return NativeDialogResult::OK;

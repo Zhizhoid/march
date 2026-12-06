@@ -324,10 +324,10 @@ struct ShapeManifest {
 
 static Status deserialize_shape_manifest(ShapeManifest &out, const json &j, std::string &error) {
     try {
-        out.key = j["key"];
-        out.name = j["name"];
-        out.path = j["path"];
-        out.attr0_default = deserialize_vec4(j["defaults"]["attr0"]);
+        out.key = j.at("key");
+        out.name = j.at("name");
+        out.path = j.at("path");
+        out.attr0_default = deserialize_vec4(j.at("defaults").at("attr0"));
     } catch (const json::exception &e) {
         error = std::format("Failed to parse shape.json: {}", e.what());
         return Status::ERROR;

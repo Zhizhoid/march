@@ -1,5 +1,6 @@
 #include <mrlogs.hpp>
 
+#include <cassert>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -74,19 +75,24 @@ void vlog(Level level, const char *format_str, va_list args) {
     if (!check_level(level, level_threshold))
         return;
 
-    va_list args2;
-    va_copy(args2, args);
-
     // FIXME: really not optimized...
     std::string prefix = level_to_str(level) + ": "s;
     std::string fmt_final = prefix + format_str;
 
+    va_list args2;
+    va_copy(args2, args);
+
+    int ret = vsnprintf(NULL, 0, fmt_final.c_str(), args);
+    assert(ret >= 0);
+
     // + 1 for terminator
-    size_t buf_size = vsnprintf(NULL, 0, fmt_final.c_str(), args) + 1;
+    size_t buf_size = (size_t)ret + 1;
     char *buf = new char[buf_size];
 
     // not using vsnprintf since buf size is calculated by vsnprintf
     vsprintf(buf, fmt_final.c_str(), args2);
+
+    va_end(args2);
 
     std::string formatted(buf);
 

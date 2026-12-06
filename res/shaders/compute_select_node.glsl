@@ -9,7 +9,7 @@ uniform float u_camera_fovy; /* vertical camera FOV */
 
 uniform vec2 u_query_screen_point;
 
-layout (local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+layout (local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
 
 layout(std430, binding = MR_SSBO_INDEX_OBJECTS) readonly restrict buffer ssbo_objects {
     ObjectData objects[];

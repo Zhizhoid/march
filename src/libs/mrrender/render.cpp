@@ -84,10 +84,14 @@ static Status get_shader_code(std::string &shader_code, std::string_view shader_
 
     char *initial_code = LoadFileText(resolve_resource_path(shader_rpath).c_str());
 
-    if (Status::ERROR == shpp::preprocess_str(shader_code, initial_code, im, shader_key, error))
-        ret = Status::ERROR;
+    if (initial_code != NULL) {
+        if (Status::ERROR == shpp::preprocess_str(shader_code, initial_code, im, shader_key, error))
+            ret = Status::ERROR;
 
-    UnloadFileText(initial_code);
+        UnloadFileText(initial_code);
+    } else {
+        MR_LOG_ERROR("Failed to load shader code: " MR_LOG_FS_SV, MR_LOG_ARG_SV(shader_rpath));
+    }
 
     for (char *text : loaded_includes) {
         UnloadFileText(text);

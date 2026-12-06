@@ -34,3 +34,6 @@ void dump(Level level, const char *header, const glm::mat4 &m);
 #define MR_LOG_DUMP_INFO(header, x) logs::dump(logs::Level::INFO, header, x)
 #define MR_LOG_DUMP_WARNING(header, x) logs::dump(logs::Level::WARNING, header, x)
 #define MR_LOG_DUMP_ERROR(header, x) logs::dump(logs::Level::ERROR, header, x)
+
+#define MR_LOG_FS_SV "%.*s"
+#define MR_LOG_ARG_SV(sv) (int)sv.size(), sv.data()
