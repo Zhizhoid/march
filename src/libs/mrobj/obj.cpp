@@ -1,5 +1,7 @@
 #include <mrobj.hpp>
 
+#include "obj.hpp"
+
 #include <cstdint>
 #include <mrmath.hpp>
 #include <vector>
@@ -181,7 +183,7 @@ void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id) {
     Node &parent = get_node(parent_id);
     assert(parent.type == NodeType::SCENE);
 
-    child.parent_id = parent_id;
+    child.parent_id = parent_id; /* make_model_global_dirty is called later */
     child.prev_child_id = prev_child_id;
 
     if (prev_child_id == NODE_ID_NULL) {
@@ -204,6 +206,8 @@ void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id) {
 
         next_child.prev_child_id = child_id;
     }
+
+    make_model_global_dirty(child_id);
 }
 
 /* removes the child node from the parent, does not delete the child node */
@@ -231,6 +235,8 @@ void remove_child(NodeId child_id) {
     child.parent_id = NODE_ID_NULL;
     child.prev_child_id = NODE_ID_NULL;
     child.next_child_id = NODE_ID_NULL;
+
+    make_model_global_dirty(child_id);
 }
 
 void clear_root_scene() {

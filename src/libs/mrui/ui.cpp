@@ -32,6 +32,7 @@
 /* TODO: maybe add some shortcut for selecting parent scene (to be able to select scenes without touching the tree) */
 /* TODO: add copying/duplicating nodes (deep copy), also sortcuts for that */
 /* TODO: look into DrawGrid, DrawGridCustom, etc. */
+/* FIXME: with some window resolutions the uppermost row of the viewport texture shows the bottom of the texture */
 namespace mr::ui {
 
 constexpr glm::vec3 VIEWPORT_INITIAL_CAMERA_ORIGIN = glm::vec3(0, 0, 0);
