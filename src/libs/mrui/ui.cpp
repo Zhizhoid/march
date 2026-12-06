@@ -385,7 +385,7 @@ struct Viewport {
     bool show_view_guizmo(ImVec2 window_pos, ImVec2 window_size, bool is_manipulating_node) {
         ImVec2 guizmo_size(150, 150);
         ImVec2 guizmo_pos(window_pos.x + window_size.x - guizmo_size.x, window_pos.y);
-        ImColor guizmo_bg_color = ImColor(0, 0, 0, 1);
+        ImColor guizmo_bg_color = ImColor(0.0f, 0.0f, 0.0f, 0.0f);
 
         glm::mat4 view_copy = view;
         glm::mat4 model_dummy = glm::identity<glm::mat4>();
