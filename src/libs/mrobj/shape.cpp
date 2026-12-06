@@ -9,7 +9,6 @@ using namespace glm;
 namespace mr::obj {
 
 void ShapeRegistry::init() {
-    registry_gen = 0;
     next_shape_id = 0;
     default_shape_id = SHAPE_ID_NULL;
 }
@@ -47,13 +46,16 @@ ShapeId ShapeRegistry::add_shape(const ShapeData &data, std::string &error) {
     pshape->data = data;
     map_key_shape[data.key] = pshape;
 
-    registry_gen++;
-
     return shape_id;
 }
 
 void ShapeRegistry::delete_shape(ShapeId shape_id) {
     assert(map_id_shape.contains(shape_id));
+
+    if (shape_id == default_shape_id) {
+        MR_LOG_DEBUG("Deleting default shape (shape_id=" MR_OBJ_FS_SHAPE_ID ")", shape_id);
+        default_shape_id = SHAPE_ID_NULL;
+    }
 
     Shape *pshape = map_id_shape[shape_id];
     map_key_shape.erase(pshape->data.key);
@@ -70,13 +72,10 @@ bool ShapeRegistry::is_shape_id_valid(ShapeId shape_id) {
     return map_id_shape.contains(shape_id);
 }
 
-uint64_t ShapeRegistry::get_registry_gen() {
-    return registry_gen;
-}
-
 void ShapeRegistry::set_default_shape(ShapeId shape_id) {
     default_shape_id = shape_id;
 }
+
 ShapeId ShapeRegistry::get_default_shape() {
     return default_shape_id;
 }

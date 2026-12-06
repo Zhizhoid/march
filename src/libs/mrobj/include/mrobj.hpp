@@ -56,7 +56,6 @@ class ShapeRegistry {
     void delete_shape(ShapeId shape_id);
     Shape &get_shape(ShapeId shape_id);
     bool is_shape_id_valid(ShapeId shape_id);
-    uint64_t get_registry_gen();
     void set_default_shape(ShapeId shape_id);
     ShapeId get_default_shape();
     const MapIdShape &get_shapes();
@@ -66,7 +65,6 @@ class ShapeRegistry {
     MapIdShape map_id_shape;
     MapKeyShape map_key_shape;
     ShapeId next_shape_id; /* shape ids are registry-local */
-    uint64_t registry_gen;
     ShapeId default_shape_id;
 
     ShapeId allocate_shape();
