@@ -1,5 +1,6 @@
 #include <mrrender.hpp>
 
+#include <bit>
 #include <cstddef>
 #include <filesystem>
 #include <glm/glm.hpp>
@@ -243,7 +244,7 @@ void Renderer::set_render_texture_resolution(int w, int h) {
 
 static Matrix mat4_to_raylib_matrix(const glm::mat4 &m) {
     glm::mat4 m_tr = glm::transpose(m);
-    return *(Matrix *)&m_tr;
+    return std::bit_cast<Matrix>(m_tr);
 }
 
 void Renderer::set_camera(const glm::mat4 &view, float fovy) {

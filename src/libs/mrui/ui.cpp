@@ -291,7 +291,7 @@ struct Viewport {
     }
 
     void update_proj() {
-        float aspect = viewport_resolution.x / viewport_resolution.y;
+        float aspect = viewport_resolution.x / glm::max(viewport_resolution.y, 1.0f);
         proj = glm::perspective(camera_fovy, aspect, camera_z_near, camera_z_far);
     }
 
@@ -423,7 +423,7 @@ struct Viewport {
         /* orbit */
         if (is_orbiting) {
             glm::vec2 orbit_delta(-io.MouseDelta.x, -io.MouseDelta.y); /* x - yaw, y - pitch */
-            orbit_delta *= VIEWPORT_CAMERA_MOUSE_ORBIT_SPEED / window_size.y;
+            orbit_delta *= VIEWPORT_CAMERA_MOUSE_ORBIT_SPEED / glm::max(window_size.y, 1.0f);
 
             glm::quat q_yaw = glm::angleAxis(orbit_delta.x, glm::vec3(0, 1, 0));
             glm::quat q_pitch = glm::angleAxis(orbit_delta.y, glm::vec3(1, 0, 0));
