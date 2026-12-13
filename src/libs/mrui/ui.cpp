@@ -5,7 +5,7 @@
 #include <ImGuizmo.h>
 #include <array>
 #include <cstdint>
-#include <format>
+#include <functional>
 #include <imgui.h>
 #include <imgui_stdlib.h>
 #include <limits>
@@ -14,8 +14,7 @@
 #include <mrobj.hpp>
 #include <mrproject.hpp>
 #include <mrsettings.hpp>
-#include <nfd.h>
-#include <nfd.hpp>
+#include <queue>
 #include <rlImGui.h>
 #include <string>
 #include <type_traits>
@@ -31,7 +30,7 @@
 /* TODO: add shortcuts moving/scaling/rotating */
 /* TODO: maybe add holding Alt to temporarily make every object operation union (to be able to select them) */
 /* TODO: maybe add some shortcut for selecting parent scene (to be able to select scenes without touching the tree) */
-/* TODO: add copying/duplicating nodes (deep copy), also sortcuts for that */
+/* TODO: add copying/duplicating nodes (deep copy), also shortcuts for that */
 /* TODO: look into DrawGrid, DrawGridCustom, etc. */
 /* FIXME: with some window resolutions the uppermost row of the viewport texture shows the bottom of the texture */
 namespace mr::ui {
@@ -106,8 +105,6 @@ struct ObjectTree {
             selected_node = obj::NodeRef::null();
         }
 
-        handle_shortcuts();
-
         if (node_to_delete.exists()) {
             if (selected_node == node_to_delete) {
                 selected_node = obj::NodeRef::null();
@@ -123,17 +120,13 @@ struct ObjectTree {
         }
     }
 
-  private:
-    void handle_shortcuts() {
-        /* TODO: maybe this shortcut should be on the main window and not ImGuiInputFlags_RouteGlobal */
-        if (ImGui::Shortcut(ImGuiKey_Delete, ImGuiInputFlags_RouteGlobal)) {
-            if (selected_node.exists()) {
-                /* could delete right away but schedule for consistency with delete via button */
-                schedule_node_delete(selected_node);
-            }
+    void handle_delete_active_node() {
+        if (selected_node.exists()) {
+            schedule_node_delete(selected_node);
         }
     }
 
+  private:
     void show_scene_children(obj::SceneRef scene) {
         for (auto child = scene.get_first_child(); child.exists(); child = child.get_next_child()) {
             show_node(child);
@@ -756,6 +749,45 @@ static void show_inspector_tab() {
     }
 }
 
+struct ScheduledActions {
+  public:
+    using ActionCb = std::function<void()>;
+
+    void begin() {
+        q = {};
+    }
+
+    void push(ActionCb action) {
+        q.push(action);
+    }
+
+    void end() {
+        while (!q.empty()) {
+            q.front()();
+            q.pop();
+        }
+    }
+
+  private:
+    std::queue<ActionCb> q;
+};
+
+ScheduledActions scheduled_actions;
+
+static void handle_shortcuts() {
+    if (ImGui::Shortcut(ImGuiKey_Delete)) {
+        object_tree.handle_delete_active_node();
+    }
+
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S)) {
+        scheduled_actions.push(handle_project_save);
+    }
+
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S)) {
+        scheduled_actions.push(handle_project_save_as);
+    }
+}
+
 /* TODO: maybe define minimum width for columns */
 static void show_main_layout() {
     /* ImGuiTableFlags_Resizable forces ImGuiTableFlags_BordersInnerV even if it is not present */
@@ -766,6 +798,8 @@ static void show_main_layout() {
     if (!selected_node.exists()) {
         selected_node = obj::NodeRef::null();
     }
+
+    handle_shortcuts();
 
     if (ImGui::BeginTable("main_layout", 3, table_flags)) {
         ImGui::TableSetupColumn("column_objects_tab", ImGuiTableColumnFlags_WidthFixed, 250);
@@ -798,56 +832,6 @@ static void show_main_layout() {
     }
 }
 
-enum class NativeDialogResult {
-    OK,
-    CANCEL,
-    ERROR,
-};
-
-static NativeDialogResult handle_nfd_result(nfdresult_t result, const NFD::UniquePath &nfd_path, std::string &path,
-                                            std::string &error) {
-    switch (result) {
-    case NFD_ERROR: {
-        const char *nfd_error = NFD::GetError();
-        error = (nfd_error == NULL ? "Unknown error" : nfd_error);
-        return NativeDialogResult::ERROR;
-    }
-    case NFD_OKAY:
-        path = nfd_path.get();
-        return NativeDialogResult::OK;
-    case NFD_CANCEL:
-        return NativeDialogResult::CANCEL;
-    }
-
-    error = std::format("Unknown result code: {}", (int)result);
-    return NativeDialogResult::ERROR;
-}
-
-/* blocks and waits for user input */
-static NativeDialogResult show_native_dialog_project_load(std::string &path, std::string &error) {
-    constexpr std::array filters = {
-        nfdfilteritem_t{"March project", "march"},
-    };
-
-    NFD::UniquePath nfd_path;
-    nfdresult_t result = NFD::OpenDialog(nfd_path, filters.data(), filters.size());
-
-    return handle_nfd_result(result, nfd_path, path, error);
-}
-
-/* blocks and waits for user input */
-/* warns if file already exists (at least on Windows) */
-static NativeDialogResult show_native_dialog_project_save_as(std::string &path, std::string &error) {
-    constexpr std::array filters = {
-        nfdfilteritem_t{"March project", "march"},
-    };
-
-    NFD::UniquePath nfd_path;
-    nfdresult_t result = NFD::SaveDialog(nfd_path, filters.data(), filters.size());
-
-    return handle_nfd_result(result, nfd_path, path, error);
-}
-
 /* blocks and waits for user input */
 /* warns if file already exists (at least on Windows) */
 static NativeDialogResult show_native_dialog_render_image_destination(std::string &path, std::string &error) {
@@ -855,112 +839,12 @@ static NativeDialogResult show_native_dialog_render_image_destination(std::strin
         nfdfilteritem_t{"PNG", "png"},
     };
 
+    nfd_op_begin();
     NFD::UniquePath nfd_path;
     nfdresult_t result = NFD::SaveDialog(nfd_path, filters.data(), filters.size());
+    nfd_op_end();
 
     return handle_nfd_result(result, nfd_path, path, error);
-}
-
-static void handle_project_save_as() {
-    std::string path, dialog_error;
-    NativeDialogResult dialog_ret = show_native_dialog_project_save_as(path, dialog_error);
-
-    if (dialog_ret == NativeDialogResult::ERROR) {
-        MR_LOG_ERROR("Failed to show project save as dialog: %s", dialog_error.data());
-        return;
-    }
-
-    if (dialog_ret == NativeDialogResult::CANCEL) {
-        MR_LOG_DEBUG("Project save as canceled");
-        return;
-    }
-
-    EventDataProjectSave evt_data = {
-        .path = path,
-
-        .out_status = Status::ERROR,
-        .out_error = "Unknown error",
-    };
-
-    dispatch_event(EventType::PROJECT_SAVE, &evt_data);
-
-    /* TODO: show errors better, especially file related ones */
-    if (evt_data.out_status != Status::OK) {
-        MR_LOG_ERROR("Failed to save project as: %s", evt_data.out_error.data());
-    }
-}
-
-static void handle_project_save() {
-    if (!project::get().has_location) {
-        handle_project_save_as();
-        return;
-    }
-
-    EventDataProjectSave evt_data = {
-        .path = "",
-
-        .out_status = Status::ERROR,
-        .out_error = "Unknown error",
-    };
-
-    dispatch_event(EventType::PROJECT_SAVE, &evt_data);
-
-    /* TODO: show errors better, especially file related ones */
-    if (evt_data.out_status != Status::OK) {
-        MR_LOG_ERROR("Failed to save project: %s", evt_data.out_error.data());
-    }
-}
-
-/* TODO: maybe save/load viewport camera transform (also reset to default on "New project") */
-static void handle_project_load() {
-    /* TODO: if project is unsaved, ask for confirmation */
-
-    std::string path, dialog_error;
-    NativeDialogResult dialog_ret = show_native_dialog_project_load(path, dialog_error);
-
-    if (dialog_ret == NativeDialogResult::ERROR) {
-        MR_LOG_ERROR("Failed to show project load dialog: %s", dialog_error.data());
-        return;
-    }
-
-    if (dialog_ret == NativeDialogResult::CANCEL) {
-        MR_LOG_DEBUG("Project load canceled");
-        return;
-    }
-
-    EventDataProjectLoad evt_data = {
-        .path = path,
-
-        .out_status = Status::ERROR,
-        .out_error = "Unknown error",
-    };
-
-    dispatch_event(EventType::PROJECT_LOAD, &evt_data);
-
-    /* TODO: show errors better, especially file related ones */
-    if (evt_data.out_status != Status::OK) {
-        MR_LOG_ERROR("Failed to load project: %s", evt_data.out_error.data());
-    }
-}
-
-static void handle_project_new() {
-    /* TODO: if project is unsaved, ask for confirmation */
-    dispatch_event(EventType::PROJECT_NEW, NULL);
-}
-
-static void handle_shapes_reload() {
-    /* TODO: if project is unsaved, ask for confirmation */
-    EventDataProjectReload evt_data = {
-        .out_status = Status::ERROR,
-        .out_error = "Unknown error",
-    };
-
-    dispatch_event(EventType::PROJECT_RELOAD, &evt_data);
-
-    if (evt_data.out_status != Status::OK) {
-        /* TODO: show errors better */
-        MR_LOG_ERROR("Failed to load project: %s", evt_data.out_error.data());
-    }
 }
 
 static void handle_render_image() {
@@ -1004,15 +888,15 @@ static void show_menu_bar() {
         }
 
         if (ImGui::MenuItem("Save project")) {
-            handle_project_save();
+            scheduled_actions.push(handle_project_save);
         }
 
         if (ImGui::MenuItem("Save project as...")) {
-            handle_project_save_as();
+            scheduled_actions.push(handle_project_save_as);
         }
 
         if (ImGui::MenuItem("Reload project", NULL, false, project::get().has_location)) {
-            handle_shapes_reload();
+            scheduled_actions.push(handle_project_reload);
         }
 
         if (ImGui::MenuItem("Settings")) {
@@ -1030,7 +914,7 @@ static void show_menu_bar() {
 
     if (ImGui::BeginMenu("Render")) {
         if (ImGui::MenuItem("Render image")) {
-            handle_render_image();
+            scheduled_actions.push(handle_render_image);
         }
 
         ImGui::EndMenu();
@@ -1070,10 +954,12 @@ static void show_main() {
         show_main_layout();
         settings_manager.show();
     }
+
     ImGui::End();
 }
 
 void draw_ui() {
+    scheduled_actions.begin();
     rlImGuiBegin();
 
     ImGuizmo::BeginFrame();
@@ -1084,6 +970,7 @@ void draw_ui() {
     ImGui::PopStyleVar();
 
     rlImGuiEnd();
+    scheduled_actions.end();
 }
 
 EditorState *get_state() {

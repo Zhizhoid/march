@@ -4,6 +4,8 @@
 #include <imgui.h>
 #include <mrsettings.hpp>
 #include <mrui.hpp>
+#include <nfd.h>
+#include <nfd.hpp>
 
 namespace mr::ui {
 
@@ -45,5 +47,22 @@ class RenderProperties {
     void init();
     void show();
 };
+
+enum class NativeDialogResult {
+    OK,
+    CANCEL,
+    ERROR,
+};
+
+void nfd_op_begin();
+void nfd_op_end();
+NativeDialogResult handle_nfd_result(nfdresult_t result, const NFD::UniquePath &nfd_path, std::string &path,
+                                     std::string &error);
+
+void handle_project_save_as();
+void handle_project_save();
+void handle_project_load();
+void handle_project_new();
+void handle_project_reload();
 
 } // namespace mr::ui

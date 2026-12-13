@@ -8,7 +8,6 @@
 
 namespace mr::shpp {
 
-/* TODO: probably extend to work with files */
 struct IncludeMap {
     std::unordered_map<std::string, std::string_view> _kvs;
 
