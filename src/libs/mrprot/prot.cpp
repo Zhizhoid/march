@@ -43,10 +43,11 @@ static uint32_t match_op(NodeOperation operation) {
         return MR_OBJECT_OP_SUBTRACT;
 
     case NodeOperation::NONE:
-    default:
-        MR_LOG_ERROR("Unexpected NodeOperation type: %d", (int)operation);
-        return MR_OBJECT_OP_NONE;
+        break;
     }
+
+    MR_LOG_ERROR("Unexpected NodeOperation type: %d", (int)operation);
+    return MR_OBJECT_OP_NONE;
 }
 
 static Status write_node(NodeRef node, CompCtx &ctx) {

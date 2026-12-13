@@ -6,25 +6,19 @@
 
 namespace mr::project {
 
-enum class ProjectState {
-    UNSAVED,
-    SAVED_DIRTY,
-    SAVED_CLEAN,
-};
-
 class Project {
   public:
-    ProjectState state = ProjectState::UNSAVED;
+    bool has_location = false;
+    bool is_dirty = false;
     std::filesystem::path project_path;
     obj::ShapeSet shape_set_local;
-
-    void mark_dirty(); /* TODO */
 
     Status save(std::string &error);
     Status save_as(std::filesystem::path path, std::string &error);
     Status load(std::filesystem::path path, std::string &error);
     void clear();
     Status reload(std::string &error);
+    void mark_dirty();
 
   private:
     Status reload_local_shapes(std::string &error);

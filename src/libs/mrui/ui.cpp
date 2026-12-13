@@ -817,11 +817,10 @@ static NativeDialogResult handle_nfd_result(nfdresult_t result, const NFD::Uniqu
         return NativeDialogResult::OK;
     case NFD_CANCEL:
         return NativeDialogResult::CANCEL;
-
-    default:
-        error = std::format("Unknown result code: {}", (int)result);
-        return NativeDialogResult::ERROR;
     }
+
+    error = std::format("Unknown result code: {}", (int)result);
+    return NativeDialogResult::ERROR;
 }
 
 /* blocks and waits for user input */
@@ -892,7 +891,7 @@ static void handle_project_save_as() {
 }
 
 static void handle_project_save() {
-    if (project::get().state == project::ProjectState::UNSAVED) {
+    if (!project::get().has_location) {
         handle_project_save_as();
         return;
     }
@@ -1012,7 +1011,7 @@ static void show_menu_bar() {
             handle_project_save_as();
         }
 
-        if (ImGui::MenuItem("Reload project", NULL, false, project::get().state != project::ProjectState::UNSAVED)) {
+        if (ImGui::MenuItem("Reload project", NULL, false, project::get().has_location)) {
             handle_shapes_reload();
         }
 

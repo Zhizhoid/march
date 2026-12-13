@@ -27,9 +27,9 @@ static const char *level_to_str(Level level) {
         return "WARNING";
     case Level::ERROR:
         return "ERROR";
-    default:
-        return "UNKNOWN_LEVEL";
     }
+
+    return "UNKNOWN_LEVEL";
 }
 
 /**

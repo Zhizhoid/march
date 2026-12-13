@@ -8,10 +8,9 @@ const char *status_to_str(Status status) {
         return "OK";
     case Status::ERROR:
         return "ERROR";
-    default:
-        /* TODO: have something like asserts or THIS_SHOULD_NEVER_HAPPENf */
-        return "INVALID STATUS";
     }
+
+    return "INVALID STATUS";
 }
 
 } // namespace mr

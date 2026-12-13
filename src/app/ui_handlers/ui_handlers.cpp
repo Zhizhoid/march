@@ -11,6 +11,33 @@ namespace mr::ui_handlers {
 
 static render::Renderer *renderer = NULL;
 
+static bool is_event_type_project_dirty(ui::EventType type) {
+#define X(t, b)                                                                                                        \
+    case ui::EventType::t:                                                                                             \
+        return b;
+
+    // clang-format off
+    switch (type) {
+    X(  NODE_CREATE,                true    )
+    X(  NODE_DELETE,                true    )
+    X(  NODE_UPDATE,                true    )
+    X(  VIEWPORT_RENDER,            false   )
+    X(  VIEWPORT_SELECT_NODE,       false   )
+    X(  PROJECT_SAVE,               false   )
+    X(  PROJECT_LOAD,               false   )
+    X(  PROJECT_NEW,                false   )
+    X(  PROJECT_RELOAD,             false   )
+    X(  RENDER_IMAGE,               false   )
+    X(  PROJECT_SETTINGS_UPDATE,    true    )
+    }
+    // clang-format on
+
+    MR_LOG_ERROR("Unknown event type: %d", (int)type);
+    return false;
+
+#undef X
+}
+
 static void handle_node_create(ui::EventDataNodeCreate *data) {
     obj::ShapeId default_shape_id;
 
@@ -152,41 +179,44 @@ void event_handler_cb(ui::EventType type, void *data) {
     switch (type) {
     case ui::EventType::NODE_CREATE:
         handle_node_create((ui::EventDataNodeCreate *)data);
-        break;
+        goto out;
     case ui::EventType::NODE_DELETE:
         handle_node_delete((ui::EventDataNodeDelete *)data);
-        break;
+        goto out;
     case ui::EventType::NODE_UPDATE:
         handle_node_update((ui::EventDataNodeUpdate *)data);
-        break;
+        goto out;
     case ui::EventType::VIEWPORT_RENDER:
         handle_viewport_render((ui::EventDataViewportRender *)data);
-        break;
+        goto out;
     case ui::EventType::VIEWPORT_SELECT_NODE:
         handle_viewport_select_node((ui::EventDataViewportSelectNode *)data);
-        break;
+        goto out;
     case ui::EventType::PROJECT_SAVE:
         handle_project_save((ui::EventDataProjectSave *)data);
-        break;
+        goto out;
     case ui::EventType::PROJECT_LOAD:
         handle_project_load((ui::EventDataProjectLoad *)data);
-        break;
+        goto out;
     case ui::EventType::PROJECT_NEW:
         handle_project_new();
-        break;
+        goto out;
     case ui::EventType::PROJECT_RELOAD:
         handle_shapes_reload((ui::EventDataProjectReload *)data);
-        break;
+        goto out;
     case ui::EventType::RENDER_IMAGE:
         handle_render_image((ui::EventDataRenderImage *)data);
-        break;
+        goto out;
     case ui::EventType::PROJECT_SETTINGS_UPDATE:
         handle_project_settings_update((ui::EventDataProjectSettingsUpdate *)data);
-        break;
+        goto out;
+    }
 
-    default:
-        MR_LOG_ERROR("Unknown event type: %d", (int)type);
-        break;
+    MR_LOG_ERROR("Unknown event type: %d", (int)type);
+    return;
+out:
+    if (is_event_type_project_dirty(type)) {
+        project::get().mark_dirty();
     }
 }
 

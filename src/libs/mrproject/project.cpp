@@ -118,9 +118,9 @@ static obj::NodeType deserialize_node_type(int i) {
     case obj::NodeType::SCENE:
     case obj::NodeType::OBJECT:
         return (obj::NodeType)i;
-    default:
-        throw ParseError(std::format("Unknown node type: {}", i));
     }
+
+    throw ParseError(std::format("Unknown node type: {}", i));
 }
 
 static obj::NodeOperation deserialize_node_operation(int i) {
@@ -130,9 +130,9 @@ static obj::NodeOperation deserialize_node_operation(int i) {
     case obj::NodeOperation::INTERSECT:
     case obj::NodeOperation::SUBTRACT:
         return (obj::NodeOperation)i;
-    default:
-        throw ParseError(std::format("Unknown node operation: {}", i));
     }
+
+    throw ParseError(std::format("Unknown node operation: {}", i));
 }
 
 static void deserialize_scene_children(const json &j, obj::SceneRef scene);
@@ -261,15 +261,16 @@ static Status deserialize_project(const json &j, std::string &error) {
 
 void Project::clear() {
     obj::clear_root_scene();
-    state = ProjectState::UNSAVED;
+    has_location = false;
+    is_dirty = false;
     project_path.clear();
     shape_set_local.remove_all(obj::get_shape_registry());
     settings::project::reset_to_defaults();
 }
 
 Status Project::save(std::string &error) {
-    if (state == ProjectState::UNSAVED) {
-        error = "Cannot save project with unknown location";
+    if (!has_location) {
+        error = "Cannot save project without a location";
         return Status::ERROR;
     }
 
@@ -304,7 +305,8 @@ Status Project::save_as(std::filesystem::path path, std::string &error) {
 
     fout.close();
 
-    state = ProjectState::SAVED_CLEAN;
+    has_location = true;
+    is_dirty = false;
     project_path = path;
 
     return Status::OK;
@@ -319,7 +321,8 @@ Status Project::load(std::filesystem::path path, std::string &error) {
 
     clear();
     project_path = path;
-    state = ProjectState::SAVED_CLEAN;
+    has_location = true;
+    is_dirty = false;
 
     std::ifstream fin(path);
     if (!fin) {
@@ -354,8 +357,8 @@ Status Project::load(std::filesystem::path path, std::string &error) {
 }
 
 Status Project::reload(std::string &error) {
-    if (state == ProjectState::UNSAVED) {
-        MR_LOG_DEBUG("Project is not saved, skipping reloading project");
+    if (!has_location) {
+        MR_LOG_DEBUG("Project does not have a location, skipping reloading project");
         return Status::OK;
     }
 
@@ -496,6 +499,10 @@ Status Project::reload_local_shapes(std::string &error) {
     }
 
     return Status::OK;
+}
+
+void Project::mark_dirty() {
+    is_dirty = true;
 }
 
 } // namespace mr::project

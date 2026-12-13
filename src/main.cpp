@@ -125,8 +125,7 @@ static void init_window() {
     SetTraceLogCallback(raylib_trace_log_func);
     SetConfigFlags(FLAG_WINDOW_RESIZABLE); /* TODO: fix rendering while resizing */
 
-    /* TODO: show whether project is saved (or modified) in the window title */
-    InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "March!");
+    InitWindow(MR_INITIAL_SCREEN_W, MR_INITIAL_SCREEN_H, "");
 
     update_target_fps();
     SetExitKey(KEY_NULL);
@@ -134,6 +133,27 @@ static void init_window() {
 
 static void deinit_window() {
     CloseWindow();
+}
+
+std::string cur_window_title = "";
+
+static void update_window_title() {
+    const auto &project = project::get();
+    const char *dirty_str = project.is_dirty ? "*" : "";
+    std::string project_filename;
+
+    if (project.has_location) {
+        project_filename = project.project_path.filename().string();
+    } else {
+        project_filename = "(Unsaved)";
+    }
+
+    std::string new_window_title = std::format("{}{} - March! v{}", dirty_str, project_filename, MARCH_VERSION_STR);
+
+    if (new_window_title != cur_window_title) {
+        SetWindowTitle(new_window_title.c_str());
+        cur_window_title = new_window_title;
+    }
 }
 
 int main() {
@@ -152,6 +172,8 @@ int main() {
     ui::get_state()->to.event_handler_cb = ui_handlers::event_handler_cb;
 
     while (!WindowShouldClose()) {
+        update_window_title();
+
         BeginDrawing();
         ClearBackground(WHITE);
         ui::draw_ui();
