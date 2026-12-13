@@ -36,6 +36,7 @@ add_subdirectory(src/libs/mrmath)
 add_subdirectory(src/libs/mrrender)
 add_subdirectory(src/libs/mrshpp)
 add_subdirectory(src/libs/mrproject)
+add_subdirectory(src/libs/mrsettings)
 
 # main executable
 add_executable(march
@@ -58,6 +59,7 @@ target_link_libraries(march PRIVATE
     mrrender
     mrshpp
     mrproject
+    mrsettings
 
     # external dependencies
     raylib

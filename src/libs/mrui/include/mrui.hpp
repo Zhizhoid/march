@@ -2,6 +2,7 @@
 
 #include <mrlogs.hpp>
 #include <mrobj.hpp>
+#include <mrsettings.hpp>
 #include <raylib.h>
 #include <string_view>
 
@@ -31,7 +32,6 @@ struct EditorState {
         void (*event_handler_cb)(EventType type, void *data);
     } to;
 
-    /* TODO: prabably have command queue instead of this "from" */
     struct {
         bool open; /* false - program should quit, otherwise true */
         EditorSettings settings;
@@ -56,6 +56,7 @@ enum class EventType {
     PROJECT_NEW,
     PROJECT_RELOAD,
     RENDER_IMAGE,
+    PROJECT_SETTINGS_UPDATE,
 };
 
 /* TODO: use obj::NodeRef instead of obj::NodeId */
@@ -139,6 +140,10 @@ struct EventDataRenderImage {
 
     Status out_status;
     std::string out_error;
+};
+
+struct EventDataProjectSettingsUpdate {
+    settings::project::ProjectSettings settings;
 };
 
 } // namespace mr::ui

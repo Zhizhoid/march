@@ -141,6 +141,7 @@ int main() {
 
     init_window();
 
+    settings::project::init();
     obj::init();
     builtins::register_builtin_shapes();
 

@@ -2,9 +2,12 @@
 
 #include <glm/glm.hpp>
 #include <imgui.h>
+#include <mrsettings.hpp>
 #include <mrui.hpp>
 
 namespace mr::ui {
+
+void dispatch_event(EventType type, void *data);
 
 namespace helpers {
 
@@ -15,7 +18,7 @@ ImVec2 vec2_to_ImVec2(const glm::vec2 &v2);
 
 } // namespace helpers
 
-namespace settings {
+namespace editor_settings {
 
 class SettingsManager {
   public:
@@ -29,6 +32,18 @@ class SettingsManager {
     EditorSettings *settings;
 };
 
-} // namespace settings
+} // namespace editor_settings
+
+/* TODO: maybe add moving/rotating camera as an object in space (and previewing it's view) */
+/* TODO: if more project settings are added, ProjectSettingsManager or similar should be added */
+class RenderProperties {
+  private:
+    settings::project::Gen gen;
+    glm::ivec2 resolution;
+
+  public:
+    void init();
+    void show();
+};
 
 } // namespace mr::ui

@@ -3,6 +3,7 @@
 #include <cassert>
 #include <mrproject.hpp>
 #include <mrrender.hpp>
+#include <mrsettings.hpp>
 #include <mrui.hpp>
 #include <raylib.h>
 
@@ -117,9 +118,9 @@ static void handle_shapes_reload(ui::EventDataProjectReload *data) {
 }
 
 static void handle_render_image(ui::EventDataRenderImage *data) {
-    /* TODO: add selecting resolution */
+    const glm::ivec2 &resolution = settings::project::get().resolution;
     /* TODO: add selecting camera settings for rendering */
-    RenderTexture texture = LoadRenderTexture(1920, 1080);
+    RenderTexture texture = LoadRenderTexture(resolution.x, resolution.y);
 
     renderer->render_to_texture(texture);
     Image image = LoadImageFromTexture(texture.texture);
@@ -137,6 +138,10 @@ static void handle_render_image(ui::EventDataRenderImage *data) {
         data->out_status = Status::ERROR;
         data->out_error = "Failed to render image";
     }
+}
+
+static void handle_project_settings_update(ui::EventDataProjectSettingsUpdate *data) {
+    settings::project::set(data->settings);
 }
 
 void init(render::Renderer *_renderer) {
@@ -174,6 +179,9 @@ void event_handler_cb(ui::EventType type, void *data) {
         break;
     case ui::EventType::RENDER_IMAGE:
         handle_render_image((ui::EventDataRenderImage *)data);
+        break;
+    case ui::EventType::PROJECT_SETTINGS_UPDATE:
+        handle_project_settings_update((ui::EventDataProjectSettingsUpdate *)data);
         break;
 
     default:

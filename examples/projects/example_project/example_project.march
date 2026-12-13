@@ -6,6 +6,12 @@
 			0
 		]
 	},
+	"settings": {
+		"resolution": [
+			1920,
+			1080
+		]
+	},
 	"tree": [
 		{
 			"attr0": [

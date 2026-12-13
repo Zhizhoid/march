@@ -6,7 +6,7 @@
 #include <mrui.hpp>
 #include <raylib.h>
 
-namespace mr::ui::settings {
+namespace mr::ui::editor_settings {
 
 static void set_default_settings(EditorSettings *settings) {
     settings->log_level_threshold = logs::Level::INFO;

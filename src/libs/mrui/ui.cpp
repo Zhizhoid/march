@@ -13,6 +13,7 @@
 #include <mrmath.hpp>
 #include <mrobj.hpp>
 #include <mrproject.hpp>
+#include <mrsettings.hpp>
 #include <nfd.h>
 #include <nfd.hpp>
 #include <rlImGui.h>
@@ -47,26 +48,22 @@ constexpr float VIEWPORT_CAMERA_MOUSE_ORBIT_SPEED = 3.0f * glm::pi<float>();
 constexpr float SCALE_MIN = 0.01f;
 constexpr float SCALE_MAX = std::numeric_limits<float>::max();
 
-/* TODO: maybe move to mrsettings (or whatever the lib will be called)? */
-constexpr int RENDER_RESOLUTION_DIM_MIN = 4;
-constexpr int RENDER_RESOLUTION_DIM_MAX = 65536;
-constexpr glm::ivec2 RENDER_RESOLUTION_DEFAULT = glm::ivec2(1920, 1080);
-
 static EditorState state;
-static settings::SettingsManager settings_manager;
+static editor_settings::SettingsManager settings_manager;
+static RenderProperties render_properties;
 
-static void init_state() {
-    state.to.event_handler_cb = NULL;
-
-    state.from.open = true;
-}
-
-static void dispatch_event(EventType type, void *data) {
+void dispatch_event(EventType type, void *data) {
     if (state.to.event_handler_cb != NULL) {
         state.to.event_handler_cb(type, data);
     } else {
         MR_LOG_ERROR("Event handler is not set!");
     }
+}
+
+static void init_state() {
+    state.to.event_handler_cb = NULL;
+
+    state.from.open = true;
 }
 
 /**
@@ -84,6 +81,7 @@ void init() {
 
     init_state();
     settings_manager.init(&state.from.settings);
+    render_properties.init();
 }
 
 void deinit() {
@@ -742,21 +740,6 @@ struct ObjectProperties {
 };
 
 static ObjectProperties object_properties;
-
-/* TODO: maybe add moving/rotating camera as an object in space (and previewing it's view) */
-/* TODO: make this part of the saved project configuration, like object properties */
-struct RenderProperties {
-    glm::ivec2 resolution = RENDER_RESOLUTION_DEFAULT; /* TODO: use */
-
-    void show() {
-        ImGui::Text("Resolution:");
-        ImGui::SameLine();
-        ImGui::DragInt2("##resolution", (int *)&resolution, 1.0f, RENDER_RESOLUTION_DIM_MIN, RENDER_RESOLUTION_DIM_MAX,
-                        "%d px");
-    }
-};
-
-static RenderProperties render_properties;
 
 static void show_inspector_tab() {
     if (ImGui::BeginTabBar("##inspector_tab_bar")) {

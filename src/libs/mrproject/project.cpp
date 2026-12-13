@@ -8,6 +8,7 @@
 #include <mrlogs.hpp>
 #include <mrmath.hpp>
 #include <mrobj.hpp>
+#include <mrsettings.hpp>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
@@ -19,6 +20,23 @@ using namespace nlohmann;
 class ParseError : public std::invalid_argument {
     using std::invalid_argument::invalid_argument;
 };
+
+static const json *get_jopt(const json &j, std::string_view key) {
+    auto it = j.find(key);
+    return it == j.end() ? NULL : &*it;
+}
+
+static const json *get_jopt(const json *pj, std::string_view key) {
+    return pj == NULL ? NULL : get_jopt(*pj, key);
+}
+
+static json serialize_ivec2(const glm::ivec2 &v) {
+    return json::array({v.x, v.y});
+}
+
+static glm::ivec2 deserialize_ivec2(const json &j) {
+    return glm::ivec2((int)j.at(0), (int)j.at(1));
+}
 
 static json serialize_vec3(const glm::vec3 &v) {
     return json::array({
@@ -181,11 +199,37 @@ static json serialize_meta() {
     };
 }
 
+static json serialize_project_settings() {
+    const auto &s = settings::project::get();
+
+    /* always store all settings, even with default values */
+    return json{
+        {"resolution", serialize_ivec2(s.resolution)},
+    };
+}
+
+static settings::project::ProjectSettings deserialize_project_settings(const json *pj) {
+    /* use default values for unset settings for backward compatibility */
+    auto s = settings::project::get_default_settings();
+
+    if (pj == NULL)
+        return s;
+
+    const json *pfield = NULL;
+
+    if ((pfield = get_jopt(pj, "resolution")) != NULL) {
+        s.resolution = deserialize_ivec2(*pfield);
+    }
+
+    return s;
+}
+
 static Status serialize_project(json &j, std::string &error) {
     j = {};
 
     try {
         j["meta"] = serialize_meta();
+        j["settings"] = serialize_project_settings();
         j["tree"] = serialize_scene_children(obj::SceneRef(obj::get_root_node_id()));
     } catch (const json::exception &e) {
         j = {};
@@ -200,6 +244,8 @@ static Status serialize_project(json &j, std::string &error) {
 static Status deserialize_project(const json &j, std::string &error) {
     try {
         deserialize_scene_children(j.at("tree"), obj::SceneRef(obj::get_root_node_id()));
+        /* allow unset "settings" */
+        settings::project::set(deserialize_project_settings(get_jopt(j, "settings")));
         /* TODO: check if version is compatible */
         /* no need to deserialize meta currently */
     } catch (const ParseError &e) {
@@ -218,6 +264,7 @@ void Project::clear() {
     state = ProjectState::UNSAVED;
     project_path.clear();
     shape_set_local.remove_all(obj::get_shape_registry());
+    settings::project::reset_to_defaults();
 }
 
 Status Project::save(std::string &error) {
