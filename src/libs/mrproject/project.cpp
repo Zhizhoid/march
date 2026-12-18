@@ -9,6 +9,7 @@
 #include <mrmath.hpp>
 #include <mrobj.hpp>
 #include <mrsettings.hpp>
+#include <mrundo.hpp>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
@@ -266,6 +267,8 @@ void Project::clear() {
     project_path.clear();
     shape_set_local.remove_all(obj::get_shape_registry());
     settings::project::reset_to_defaults();
+    undo::get().clear();
+    undo::get().commit();
 }
 
 Status Project::save(std::string &error) {
@@ -352,6 +355,9 @@ Status Project::load(std::filesystem::path path, std::string &error) {
         clear();
         return Status::ERROR;
     }
+
+    undo::get().clear();
+    undo::get().commit();
 
     return Status::OK;
 }

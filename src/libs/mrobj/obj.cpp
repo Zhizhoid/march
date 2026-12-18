@@ -2,7 +2,9 @@
 
 #include "obj.hpp"
 
+#include <algorithm>
 #include <cstdint>
+#include <mrlogs.hpp>
 #include <mrmath.hpp>
 #include <vector>
 
@@ -14,6 +16,7 @@ constexpr NodeId NODE_POOL_INIT_CAPACITY = 128;
 
 struct NodePoolSlot {
     Node node;
+    uint32_t free_prev_idx = POOL_IDX_NULL;
     uint32_t free_next_idx = POOL_IDX_NULL;
     bool occupied = false;
 };
@@ -24,35 +27,30 @@ struct NodePool {
 
     void init(size_t initial_size) {
         assert(initial_size > 0);
-
         slots = std::vector<NodePoolSlot>(initial_size);
+        fill_empty_free_list(0, slots.size() - 1);
+    }
 
-        free_head_idx = 0;
-        for (size_t i = 0; i < slots.size() - 1; i++) {
-            slots[i].free_next_idx = i + 1;
-        }
-        slots[slots.size() - 1].free_next_idx = POOL_IDX_NULL;
+    void deinit_no_free() {
+        slots.clear();
+        free_head_idx = POOL_IDX_NULL;
     }
 
     void deinit() {
-        slots.clear();
+        deinit_no_free();
         slots.shrink_to_fit();
-        free_head_idx = POOL_IDX_NULL;
     }
 
     uint32_t get_slot() {
         if (free_head_idx == POOL_IDX_NULL) {
-            free_head_idx = (uint32_t)slots.size();
+            size_t prev_size = slots.size();
             slots.resize(slots.size() * 2);
-
-            for (size_t i = (size_t)free_head_idx; i < slots.size() - 1; i++) {
-                slots[i].free_next_idx = (uint32_t)i + 1;
-            }
-            slots[slots.size() - 1].free_next_idx = POOL_IDX_NULL;
+            fill_empty_free_list(prev_size, slots.size() - 1);
         }
 
         uint32_t idx = free_head_idx;
         free_head_idx = slots[free_head_idx].free_next_idx;
+        slots[free_head_idx].free_prev_idx = POOL_IDX_NULL;
 
         slots[idx].occupied = true;
 
@@ -63,6 +61,37 @@ struct NodePool {
         slots[idx].occupied = false;
         slots[idx].free_next_idx = free_head_idx;
         free_head_idx = idx;
+        slots[free_head_idx].free_prev_idx = POOL_IDX_NULL;
+    }
+
+    void force_occupy_slot(uint32_t idx) {
+        assert(!slots[idx].occupied);
+
+        uint32_t next_idx = slots[idx].free_next_idx;
+        uint32_t prev_idx = slots[idx].free_prev_idx;
+
+        if (next_idx != POOL_IDX_NULL)
+            slots[next_idx].free_prev_idx = prev_idx;
+
+        if (prev_idx != POOL_IDX_NULL)
+            slots[prev_idx].free_next_idx = next_idx;
+
+        if (idx == free_head_idx)
+            free_head_idx = next_idx;
+
+        slots[idx].occupied = true;
+    }
+
+  private:
+    void fill_empty_free_list(uint32_t l, uint32_t r) {
+        free_head_idx = l;
+        for (uint32_t i = free_head_idx; i <= r; i++) {
+            /* overflows are ok */
+            slots[i].free_prev_idx = i - 1;
+            slots[i].free_next_idx = i + 1;
+        }
+        slots[l].free_prev_idx = POOL_IDX_NULL;
+        slots[r].free_next_idx = POOL_IDX_NULL;
     }
 };
 
@@ -246,6 +275,30 @@ void clear_root_scene() {
         NodeId next_child_id = get_node(child_id).next_child_id;
         delete_node(child_id);
         child_id = next_child_id;
+    }
+}
+
+void store_compact(std::vector<Node> &v) {
+    for (const NodePoolSlot &slot : pool.slots) {
+        if (slot.occupied)
+            v.push_back(slot.node);
+    }
+}
+
+void apply_compact(const std::vector<Node> &v) {
+    uint32_t required_pool_size = pool.slots.size();
+
+    for (const Node &node : v) {
+        required_pool_size = std::max(required_pool_size, get_pool_idx(node.id) + 1);
+    }
+
+    pool.deinit_no_free();
+    pool.init(required_pool_size);
+
+    for (const Node &node : v) {
+        uint32_t pool_idx = get_pool_idx(node.id);
+        pool.force_occupy_slot(pool_idx);
+        pool.slots[pool_idx].node = node;
     }
 }
 

@@ -57,6 +57,9 @@ enum class EventType {
     PROJECT_RELOAD,
     RENDER_IMAGE,
     PROJECT_SETTINGS_UPDATE,
+    UB_COMMIT,
+    UB_UNDO,
+    UB_REDO,
 };
 
 /* TODO: use obj::NodeRef instead of obj::NodeId */
@@ -145,5 +148,11 @@ struct EventDataRenderImage {
 struct EventDataProjectSettingsUpdate {
     settings::project::ProjectSettings settings;
 };
+
+/* EventDataUbCommit is not needed */
+
+/* EventDataUbUndo is not needed */
+
+/* EventDataUbRedo is not needed */
 
 } // namespace mr::ui

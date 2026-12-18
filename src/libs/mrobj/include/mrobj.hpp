@@ -137,11 +137,6 @@ struct Node {
     NodeId next_child_id;
     NodeId parent_id;
 
-    /* make node non-copyable to prevent accidentaly copying the result of get_node */
-    Node(const Node &) = delete;
-    Node &operator=(const Node &) = delete;
-    Node(Node &&) = default;
-    Node &operator=(Node &&) = default;
     Node() = default;
 
     const math::UniformTransform &get_transform() const;
@@ -180,6 +175,9 @@ constexpr uint32_t get_pool_idx(NodeId node_id) {
 
 /* use with caution */
 NodeId get_node_id_by_pool_idx(uint32_t pool_idx);
+
+void store_compact(std::vector<Node> &v);
+void apply_compact(const std::vector<Node> &v);
 
 /* NodeRef */
 

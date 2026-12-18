@@ -1,37 +1,67 @@
 #include "ui_handlers.hpp"
 
 #include <cassert>
+#include <mrlogs.hpp>
 #include <mrproject.hpp>
 #include <mrrender.hpp>
 #include <mrsettings.hpp>
 #include <mrui.hpp>
+#include <mrundo.hpp>
 #include <raylib.h>
 
 namespace mr::ui_handlers {
 
 static render::Renderer *renderer = NULL;
 
+// clang-format off
+/*  X(  event_type,                 is_dirty,   is_logged   ) */
+#define DATA                                                    \
+    X(  NODE_CREATE,                true,       true        )   \
+    X(  NODE_DELETE,                true,       true        )   \
+    X(  NODE_UPDATE,                true,       true        )   \
+    X(  VIEWPORT_RENDER,            false,      false       )   \
+    X(  VIEWPORT_SELECT_NODE,       false,      true        )   \
+    X(  PROJECT_SAVE,               false,      true        )   \
+    X(  PROJECT_LOAD,               false,      true        )   \
+    X(  PROJECT_NEW,                false,      true        )   \
+    X(  PROJECT_RELOAD,             false,      true        )   \
+    X(  RENDER_IMAGE,               false,      true        )   \
+    X(  PROJECT_SETTINGS_UPDATE,    true,       true        )   \
+    X(  UB_COMMIT,                  false,      true        )   \
+    X(  UB_UNDO,                    true,       true        )   \
+    X(  UB_REDO,                    true,       true        )
+// clang-format on
+
+static const char *event_type_to_str(ui::EventType type) {
+#define X(event_type, is_dirty, is_logged)                                                                             \
+    case ui::EventType::event_type:                                                                                    \
+        return #event_type;
+
+    switch (type) { DATA }
+    MR_LOG_ERROR("Unknown event type: %d", (int)type);
+    return "UNKNOWN_EVENT_TYPE";
+
+#undef X
+}
+
 static bool is_event_type_project_dirty(ui::EventType type) {
-#define X(t, b)                                                                                                        \
-    case ui::EventType::t:                                                                                             \
-        return b;
+#define X(event_type, is_dirty, is_logged)                                                                             \
+    case ui::EventType::event_type:                                                                                    \
+        return is_dirty;
 
-    // clang-format off
-    switch (type) {
-    X(  NODE_CREATE,                true    )
-    X(  NODE_DELETE,                true    )
-    X(  NODE_UPDATE,                true    )
-    X(  VIEWPORT_RENDER,            false   )
-    X(  VIEWPORT_SELECT_NODE,       false   )
-    X(  PROJECT_SAVE,               false   )
-    X(  PROJECT_LOAD,               false   )
-    X(  PROJECT_NEW,                false   )
-    X(  PROJECT_RELOAD,             false   )
-    X(  RENDER_IMAGE,               false   )
-    X(  PROJECT_SETTINGS_UPDATE,    true    )
-    }
-    // clang-format on
+    switch (type) { DATA }
+    MR_LOG_ERROR("Unknown event type: %d", (int)type);
+    return false;
 
+#undef X
+}
+
+static bool is_event_type_logged(ui::EventType type) {
+#define X(event_type, is_dirty, is_logged)                                                                             \
+    case ui::EventType::event_type:                                                                                    \
+        return is_logged;
+
+    switch (type) { DATA }
     MR_LOG_ERROR("Unknown event type: %d", (int)type);
     return false;
 
@@ -171,11 +201,26 @@ static void handle_project_settings_update(ui::EventDataProjectSettingsUpdate *d
     settings::project::set(data->settings);
 }
 
+static void handle_ub_commit() {
+    undo::get().commit();
+}
+
+static void handle_ub_undo() {
+    undo::get().undo();
+}
+
+static void handle_ub_redo() {
+    undo::get().redo();
+}
+
 void init(render::Renderer *_renderer) {
     renderer = _renderer;
 }
 
 void event_handler_cb(ui::EventType type, void *data) {
+    if (is_event_type_logged(type))
+        MR_LOG_TRACE("Handling event: %s", event_type_to_str(type));
+
     switch (type) {
     case ui::EventType::NODE_CREATE:
         handle_node_create((ui::EventDataNodeCreate *)data);
@@ -209,6 +254,15 @@ void event_handler_cb(ui::EventType type, void *data) {
         goto out;
     case ui::EventType::PROJECT_SETTINGS_UPDATE:
         handle_project_settings_update((ui::EventDataProjectSettingsUpdate *)data);
+        goto out;
+    case ui::EventType::UB_COMMIT:
+        handle_ub_commit();
+        goto out;
+    case ui::EventType::UB_UNDO:
+        handle_ub_undo();
+        goto out;
+    case ui::EventType::UB_REDO:
+        handle_ub_redo();
         goto out;
     }
 

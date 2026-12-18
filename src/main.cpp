@@ -171,6 +171,9 @@ int main() {
     ui::init();
     ui::get_state()->to.event_handler_cb = ui_handlers::event_handler_cb;
 
+    /* resets undo buffer and creates initial commit */
+    project::get().clear();
+
     while (!WindowShouldClose()) {
         update_window_title();
 

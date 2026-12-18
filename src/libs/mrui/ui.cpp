@@ -88,6 +88,10 @@ void deinit() {
     rlImGuiShutdown();
 }
 
+static void commit() {
+    dispatch_event(EventType::UB_COMMIT, NULL);
+}
+
 /* TODO: add multi-selection */
 obj::NodeRef selected_node = obj::NodeRef::null();
 
@@ -115,6 +119,7 @@ struct ObjectTree {
             };
 
             dispatch_event(EventType::NODE_DELETE, &evt_data);
+            commit();
 
             node_to_delete = obj::NodeRef::null();
         }
@@ -212,6 +217,7 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
     };
 
     dispatch_event(EventType::NODE_CREATE, &evt_data);
+    commit();
 
     selected_node = obj::NodeRef(evt_data.out_new_node_id);
 }
@@ -749,6 +755,14 @@ static void show_inspector_tab() {
     }
 }
 
+static void handle_undo() {
+    dispatch_event(EventType::UB_UNDO, NULL);
+}
+
+static void handle_redo() {
+    dispatch_event(EventType::UB_REDO, NULL);
+}
+
 struct ScheduledActions {
   public:
     using ActionCb = std::function<void()>;
@@ -786,20 +800,30 @@ static void handle_shortcuts() {
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S)) {
         scheduled_actions.push(handle_project_save_as);
     }
+
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z)) {
+        scheduled_actions.push(handle_undo);
+    }
+
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z) || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y)) {
+        scheduled_actions.push(handle_redo);
+    }
 }
 
 /* TODO: maybe define minimum width for columns */
 static void show_main_layout() {
-    /* ImGuiTableFlags_Resizable forces ImGuiTableFlags_BordersInnerV even if it is not present */
-    ImGuiTableFlags table_flags =
-        ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV;
-
-    /* handle selected node being deleted, e.g. when loading project */
+    /* If the selected node no longer exists, it can still be brought back via undo/redo. */
+    /* The desired behavior is for selection not to be returned to it after the node has been brought back. */
+    /* Because of this the selection is cleared if selected node no longer exists. */
     if (!selected_node.exists()) {
         selected_node = obj::NodeRef::null();
     }
 
     handle_shortcuts();
+
+    /* ImGuiTableFlags_Resizable forces ImGuiTableFlags_BordersInnerV even if it is not present */
+    ImGuiTableFlags table_flags =
+        ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV;
 
     if (ImGui::BeginTable("main_layout", 3, table_flags)) {
         ImGui::TableSetupColumn("column_objects_tab", ImGuiTableColumnFlags_WidthFixed, 250);
@@ -879,48 +903,47 @@ static void handle_render_image() {
 /* TODO: add fullscreen toggle */
 static void show_menu_bar() {
     if (ImGui::BeginMenu("File")) {
-        if (ImGui::MenuItem("New project")) {
+        if (ImGui::MenuItem("New project"))
             handle_project_new();
-        }
 
-        if (ImGui::MenuItem("Load project...")) {
+        if (ImGui::MenuItem("Load project..."))
             handle_project_load();
-        }
 
-        if (ImGui::MenuItem("Save project")) {
+        if (ImGui::MenuItem("Save project"))
             scheduled_actions.push(handle_project_save);
-        }
 
-        if (ImGui::MenuItem("Save project as...")) {
+        if (ImGui::MenuItem("Save project as..."))
             scheduled_actions.push(handle_project_save_as);
-        }
 
-        if (ImGui::MenuItem("Reload project", NULL, false, project::get().has_location)) {
+        if (ImGui::MenuItem("Reload project", NULL, false, project::get().has_location))
             scheduled_actions.push(handle_project_reload);
-        }
 
-        if (ImGui::MenuItem("Settings")) {
+        if (ImGui::MenuItem("Settings"))
             settings_manager.open();
-        }
 
-        if (ImGui::MenuItem("Quit")) {
+        if (ImGui::MenuItem("Quit"))
             state.from.open = false;
-        }
 
-        /* TODO: more options */
+        ImGui::EndMenu();
+    }
+
+    if (ImGui::BeginMenu("Edit")) {
+        if (ImGui::MenuItem("Undo"))
+            scheduled_actions.push(handle_undo);
+
+        if (ImGui::MenuItem("Redo"))
+            scheduled_actions.push(handle_redo);
 
         ImGui::EndMenu();
     }
 
     if (ImGui::BeginMenu("Render")) {
-        if (ImGui::MenuItem("Render image")) {
+        if (ImGui::MenuItem("Render image"))
             scheduled_actions.push(handle_render_image);
-        }
 
         ImGui::EndMenu();
     }
 
-    /* TODO: "Edit" and "View" menus */
     /* TODO: FPS counter and other performance info */
 }
 

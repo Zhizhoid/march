@@ -37,6 +37,7 @@ add_subdirectory(src/libs/mrrender)
 add_subdirectory(src/libs/mrshpp)
 add_subdirectory(src/libs/mrproject)
 add_subdirectory(src/libs/mrsettings)
+add_subdirectory(src/libs/mrundo)
 
 # main executable
 add_executable(march
@@ -60,6 +61,7 @@ target_link_libraries(march PRIVATE
     mrshpp
     mrproject
     mrsettings
+    mrundo
 
     # external dependencies
     raylib
