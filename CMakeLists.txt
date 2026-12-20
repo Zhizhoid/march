@@ -1,5 +1,7 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.19)
 project(March VERSION 0.1.0 LANGUAGES CXX)
+
+include(CTest)
 
 # project_options library
 add_library(project_options INTERFACE)
@@ -39,17 +41,10 @@ add_subdirectory(src/libs/mrproject)
 add_subdirectory(src/libs/mrsettings)
 add_subdirectory(src/libs/mrundo)
 
-# main executable
-add_executable(march
-    src/main.cpp
-
-    src/app/builtins/builtins.cpp
-    src/app/ui_handlers/ui_handlers.cpp
-)
-target_link_libraries(march PRIVATE
+set(MARCH_LIBS
     project_options
 
-    # internal libraries
+    # Internal libraries
     mrcommon
     mrlogs
     mrdiag
@@ -63,9 +58,20 @@ target_link_libraries(march PRIVATE
     mrsettings
     mrundo
 
-    # external dependencies
+    # External dependencies
     raylib
     glm::glm
+)
+
+# main executable
+add_executable(march
+    src/main.cpp
+
+    src/app/builtins/builtins.cpp
+    src/app/ui_handlers/ui_handlers.cpp
+)
+target_link_libraries(march PRIVATE
+    ${MARCH_LIBS}
 )
 
 add_custom_target(copy_resources ALL
@@ -75,3 +81,8 @@ add_custom_target(copy_resources ALL
     COMMENT "Copying resources to output directory"
 )
 add_dependencies(march copy_resources)
+
+if (BUILD_TESTING)
+    add_subdirectory(deps/Catch2)
+    add_subdirectory(tests)
+endif()
