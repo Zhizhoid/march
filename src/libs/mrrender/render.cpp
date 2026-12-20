@@ -14,6 +14,8 @@
 #include <string>
 #include <string_view>
 
+#include <external/glad.h>
+
 namespace mr::render {
 
 static constexpr std::array includes{
@@ -289,7 +291,8 @@ obj::NodeRef Renderer::select_node(glm::vec2 p) {
     rlComputeShaderDispatch(1, 1, 1);
     rlDisableShader();
 
-    // TODO: is glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT) needed?
+    glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+
     rlReadShaderBuffer(ssbo_out_selected_nid, &selected_nid, sizeof(selected_nid), 0);
 
     MR_LOG_DEBUG("Dispatched node selection compute shader:\n- in: p = (%f, %f)\n- out: nid = %u", p.x, p.y,
