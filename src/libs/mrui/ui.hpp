@@ -10,10 +10,17 @@
 namespace mr::ui {
 
 void dispatch_event(EventType type, void *data);
+void commit();
 
 namespace helpers {
 
 bool ToggleButton(const char *label, bool active, const ImVec2 &size = ImVec2(0, 0), bool activate_on_pressed = false);
+
+void PushID_u64(uint64_t x);
+void PopID_u64();
+
+void PushID_u32(uint32_t x);
+void PopID_u32();
 
 glm::vec2 ImVec2_to_vec2(const ImVec2 &imv2);
 ImVec2 vec2_to_ImVec2(const glm::vec2 &v2);

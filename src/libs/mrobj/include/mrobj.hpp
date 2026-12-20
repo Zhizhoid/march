@@ -87,6 +87,11 @@ inline constexpr uint32_t POOL_IDX_NULL = std::numeric_limits<uint32_t>::max();
 
 #define MR_OBJ_FS_NODE_ID "0x%" PRIx64
 
+using NodeRevision = uint64_t;
+inline constexpr NodeRevision NODE_REVISION_INVALID = 0;
+
+#define MR_OBJ_FS_NODE_REVISION "%" PRIu64
+
 /* WARNING: SERIALIZED! */
 enum class NodeType {
     SCENE = 0,
@@ -121,6 +126,7 @@ struct NodeData {
 
 struct Node {
     NodeId id = NODE_ID_NULL;
+    NodeRevision revision;
     /* TODO: maybe change from string to some statically sized storage type (and add max name length) */
     NodeType type;
     std::string name;
@@ -176,6 +182,8 @@ constexpr uint32_t get_pool_idx(NodeId node_id) {
 /* use with caution */
 NodeId get_node_id_by_pool_idx(uint32_t pool_idx);
 
+NodeRevision bump_revision(NodeId node_id);
+
 void store_compact(std::vector<Node> &v);
 void apply_compact(const std::vector<Node> &v);
 
@@ -205,6 +213,8 @@ struct NodeRef {
 
     constexpr void add_child(NodeRef child, NodeRef prev_child);
     constexpr void orphan();
+
+    constexpr NodeRevision bump_revision();
 };
 
 struct SceneRef : NodeRef {
@@ -255,6 +265,9 @@ constexpr void NodeRef::add_child(NodeRef child, NodeRef prev_child) {
 }
 constexpr void NodeRef::orphan() {
     obj::remove_child(node_id);
+}
+constexpr NodeRevision NodeRef::bump_revision() {
+    return obj::bump_revision(node_id);
 }
 
 /* SceneRef implementation */

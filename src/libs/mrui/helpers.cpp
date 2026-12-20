@@ -23,6 +23,26 @@ bool ToggleButton(const char *label, bool active, const ImVec2 &size, bool activ
     return clicked;
 }
 
+void PushID_u64(uint64_t x) {
+    static_assert(sizeof(int) >= sizeof(uint32_t), "int must be at least 32 bits");
+    ImGui::PushID((int)(x >> 32));
+    ImGui::PushID((int)(x & 0xFFFFFFFFu));
+}
+
+void PopID_u64() {
+    ImGui::PopID();
+    ImGui::PopID();
+}
+
+void PushID_u32(uint32_t x) {
+    static_assert(sizeof(int) >= sizeof(uint32_t), "int must be at least 32 bits");
+    ImGui::PushID((int)x);
+}
+
+void PopID_u32() {
+    ImGui::PopID();
+}
+
 glm::vec2 ImVec2_to_vec2(const ImVec2 &imv2) {
     return glm::vec2(imv2.x, imv2.y);
 }

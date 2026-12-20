@@ -20,6 +20,7 @@ void RenderProperties::show() {
     settings::project::Gen gen_new = settings::project::get_gen();
     bool changed_external = gen != gen_new;
     bool changed_internal = false;
+    bool need_commit = false;
 
     ImGui::Text("Resolution:");
     ImGui::SameLine();
@@ -27,6 +28,7 @@ void RenderProperties::show() {
                         "%d px")) {
         changed_internal = true;
     }
+    need_commit |= ImGui::IsItemDeactivatedAfterEdit();
 
     if (changed_external && ImGui::IsItemActive()) {
         MR_LOG_DEBUG("Clearing selection because settings have been changed externally");
@@ -54,6 +56,9 @@ void RenderProperties::show() {
         /* gen is updated after PROJECT_SETTINGS_UPDATE */
         gen = settings::project::get_gen();
     }
+
+    if (need_commit)
+        commit();
 }
 
 } // namespace mr::ui

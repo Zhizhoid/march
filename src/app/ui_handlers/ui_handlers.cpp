@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <mrlogs.hpp>
+#include <mrobj.hpp>
 #include <mrproject.hpp>
 #include <mrrender.hpp>
 #include <mrsettings.hpp>
@@ -93,6 +94,8 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
 
     obj::add_child(data->parent_id, node_id, data->prev_child_id);
 
+    /* no need to bump_revision() */
+
     data->out_new_node_id = node_id;
 
     MR_LOG_DEBUG("Created node:\n"
@@ -126,6 +129,8 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
         node->data.object.shape_id = data->shape_id;
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_ATTR0 && node->type == obj::NodeType::OBJECT)
         node->data.object.attr0 = data->attr0;
+
+    node.bump_revision();
 
     /* too noisy for DEBUG log level */
     MR_LOG_TRACE("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);

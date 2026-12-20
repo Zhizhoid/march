@@ -59,6 +59,10 @@ void dispatch_event(EventType type, void *data) {
     }
 }
 
+void commit() {
+    dispatch_event(EventType::UB_COMMIT, NULL);
+}
+
 static void init_state() {
     state.to.event_handler_cb = NULL;
 
@@ -74,9 +78,7 @@ void init() {
     rlImGuiSetup(true);
     NFD::Init();
 
-    /* TODO: decide if imgui.ini is needed */
     ImGui::GetIO().IniFilename = NULL;
-    /* TODO: maybe setup logging */
 
     init_state();
     settings_manager.init(&state.from.settings);
@@ -86,10 +88,6 @@ void init() {
 void deinit() {
     NFD::Quit();
     rlImGuiShutdown();
-}
-
-static void commit() {
-    dispatch_event(EventType::UB_COMMIT, NULL);
 }
 
 /* TODO: add multi-selection */
@@ -277,7 +275,7 @@ struct Viewport {
   public:
     /* if node was changed (pos, rot or scale) this frame by the viewport, */
     /* stores a reference to it, otherwise equals NodeRef::null() */
-    obj::NodeRef manipulated_node = obj::NodeRef::null();
+    obj::NodeRef manipulated_node = obj::NodeRef::null(); /* TODO: probably remove */
 
     void show() {
         update_viewport_resolution();
@@ -502,6 +500,7 @@ struct NodeUiTransform {
 struct ObjectProperties {
   private:
     obj::NodeRef shown_node = obj::NodeRef::null();
+    obj::NodeRevision shown_revision = obj::NODE_REVISION_INVALID;
 
     std::string node_name_str;
     NodeUiTransform node_ui_transform;
@@ -510,54 +509,42 @@ struct ObjectProperties {
     obj::ShapeId node_shape_id;
     glm::vec4 node_attr0;
 
-    bool changed = false;
-    bool selection_changed = false;
-    bool shown_node_transform_manipulated = false;
+    bool _changed = false;     /* should send update this frame */
+    bool _need_commit = false; /* should send commit & clear _dirty this frame */
+    bool _dirty = false;       /* should send update & commit if selection_changed */
 
   public:
     /* TODO: add padding, other style fixes */
     void show() {
-        selection_changed = shown_node != selected_node;
+        bool selection_changed = shown_node != selected_node;
 
         if (selection_changed) {
             obj::NodeRef prev_shown_node = shown_node;
             shown_node = selected_node;
 
+            shown_revision = obj::NODE_REVISION_INVALID;
+
             /* previously shown node might already be deleted */
-            if (prev_shown_node.exists()) {
+            if (_dirty && prev_shown_node.exists()) {
                 MR_LOG_DEBUG("Updating node because another node is selected (node_id = " MR_OBJ_FS_NODE_ID ")",
                              prev_shown_node->id);
 
                 EventDataNodeUpdate evt_data = get_upd_event_data(prev_shown_node);
                 dispatch_event(EventType::NODE_UPDATE, &evt_data);
+                commit();
             }
 
-            if (shown_node.exists()) {
-                node_name_str = shown_node->name;
-                node_ui_transform = NodeUiTransform(shown_node->get_transform());
-                node_op = shown_node->op;
-                node_op_factor = shown_node->op_factor;
-
-                if (shown_node->type == obj::NodeType::OBJECT) {
-                    node_attr0 = shown_node->data.object.attr0;
-                    node_shape_id = shown_node->data.object.shape_id;
-                }
-            } else {
+            if (!shown_node.exists()) {
                 /* reset JIC */
                 node_name_str = "";
                 node_ui_transform = NodeUiTransform();
                 node_op = obj::NodeOperation::NONE;
                 node_op_factor = 0;
-                node_attr0 = {};
                 node_shape_id = obj::SHAPE_ID_NULL;
+                node_attr0 = {};
             }
-        }
 
-        shown_node_transform_manipulated =
-            viewport.manipulated_node.exists() && viewport.manipulated_node == shown_node;
-
-        if (shown_node_transform_manipulated) {
-            node_ui_transform = NodeUiTransform(shown_node->get_transform());
+            _dirty = false;
         }
 
         if (!shown_node.exists()) {
@@ -566,9 +553,33 @@ struct ObjectProperties {
             return;
         }
 
-        changed = false;
+        /* TODO: is ImGui::ClearActiveID() after each field needed? */
+        bool changed_external = !selection_changed && shown_revision != shown_node->revision;
 
-        ImGui::PushID(((void *)(intptr_t)obj::get_gen(shown_node->id)));
+        if (selection_changed || changed_external) {
+            if (changed_external) {
+                MR_LOG_TRACE("Updating stored object properties because revision changed (" MR_OBJ_FS_NODE_REVISION
+                             " -> " MR_OBJ_FS_NODE_REVISION ")",
+                             shown_revision, shown_node->revision);
+            }
+
+            shown_revision = shown_node->revision;
+
+            node_name_str = shown_node->name;
+            node_ui_transform = NodeUiTransform(shown_node->get_transform());
+            node_op = shown_node->op;
+            node_op_factor = shown_node->op_factor;
+
+            if (shown_node->type == obj::NodeType::OBJECT) {
+                node_shape_id = shown_node->data.object.shape_id;
+                node_attr0 = shown_node->data.object.attr0;
+            }
+        }
+
+        _changed = false;
+        _need_commit = false;
+
+        helpers::PushID_u32(obj::get_gen(shown_node->id));
 
         show_type();
         ImGui::Separator();
@@ -587,16 +598,42 @@ struct ObjectProperties {
             show_attributes();
         }
 
-        ImGui::PopID();
+        helpers::PopID_u32();
 
-        if (changed) {
+        if (_changed) {
             /* shown must exist, no need to check */
             EventDataNodeUpdate evt_data = get_upd_event_data(shown_node);
             dispatch_event(EventType::NODE_UPDATE, &evt_data);
+            shown_revision = shown_node->revision;
+        }
+
+        if (_need_commit) {
+            commit();
+            _dirty = false;
         }
     }
 
   private:
+    void upd_weak() {
+        _changed = true;
+        _dirty = true;
+    }
+
+    void upd_strong() {
+        _changed = true;
+        _dirty = true;
+        _need_commit = true;
+    }
+
+    /* do not apply update right away but mark dirty so that update is not lost on changed selection */
+    void no_upd_dirty() {
+        _dirty = true;
+    }
+
+    void no_upd_commit() {
+        _need_commit = true;
+    }
+
     void show_type() {
         ImGui::Text("Type:");
         ImGui::SameLine();
@@ -606,41 +643,49 @@ struct ObjectProperties {
     void show_name() {
         ImGui::Text("Name:");
         ImGui::SameLine();
-        ImGui::InputText("##input_name", &node_name_str);
+        if (ImGui::InputText("##input_name", &node_name_str)) {
+            no_upd_dirty();
+        }
 
-        change_on_deact_if_needed();
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            upd_strong();
+        }
     }
 
     void show_transform() {
         ImGuiSliderFlags flags = ImGuiSliderFlags_NoRoundToFormat;
         const char *fs = "%.3f";
-        bool transform_updated = false;
 
         ImGui::Text("Position:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##pos", (float *)&node_ui_transform.pos, 0.05, 0, 0, fs, flags) ||
-            ImGui::IsItemDeactivated()) {
-            transform_updated = true;
+        if (ImGui::DragFloat3("##pos", (float *)&node_ui_transform.pos, 0.05, 0, 0, fs, flags)) {
+            upd_weak();
+        }
+
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            no_upd_commit();
         }
 
         /* FIXME: y axis value is initially displayed as -0 for some reason */
         ImGui::Text("Rotation:");
         ImGui::SameLine();
-        if (ImGui::DragFloat3("##rot", (float *)&node_ui_transform.rot_euler_degrees, 1, 0, 0, fs, flags) ||
-            ImGui::IsItemDeactivated()) {
+        if (ImGui::DragFloat3("##rot", (float *)&node_ui_transform.rot_euler_degrees, 1, 0, 0, fs, flags)) {
             node_ui_transform = node_ui_transform.normalize();
-            transform_updated = true;
+            upd_weak();
+        }
+
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            no_upd_commit();
         }
 
         ImGui::Text("Scale:");
         ImGui::SameLine();
-        if (ImGui::DragFloat("##scale", (float *)&node_ui_transform.scale, 0.05, SCALE_MIN, SCALE_MAX, fs, flags) ||
-            ImGui::IsItemDeactivated()) {
-            transform_updated = true;
+        if (ImGui::DragFloat("##scale", (float *)&node_ui_transform.scale, 0.05, SCALE_MIN, SCALE_MAX, fs, flags)) {
+            upd_weak();
         }
 
-        if (transform_updated && !selection_changed && !shown_node_transform_manipulated) {
-            changed = true;
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            no_upd_commit();
         }
     }
 
@@ -656,9 +701,11 @@ struct ObjectProperties {
         for (size_t i = 0; i < ops.size(); i++) {
             const auto &[op, label] = ops[i];
 
-            if (helpers::ToggleButton(label, node_op == op, ImVec2(0, 0), true)) {
+            bool is_selected = node_op == op;
+
+            if (helpers::ToggleButton(label, is_selected, ImVec2(0, 0), true) && !is_selected) {
                 node_op = op;
-                changed = true;
+                upd_strong();
             }
 
             if (i != ops.size() - 1)
@@ -670,9 +717,11 @@ struct ObjectProperties {
         /* TODO: maybe reset value on double-click? */
         ImGui::Text("Operation smoothness:");
         if (ImGui::DragFloat("##op_factor", &node_op_factor, 0.01, 0, 1, "%.3f", ImGuiSliderFlags_NoRoundToFormat)) {
-            changed = true;
-        } else {
-            change_on_deact_if_needed();
+            upd_weak();
+        }
+
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            no_upd_commit();
         }
     }
 
@@ -685,20 +734,20 @@ struct ObjectProperties {
 
             for (const auto &[_, shape] : shapes) {
                 static_assert(std::is_same_v<obj::ShapeId, uint32_t>, "ShapeId must be uint32_t!");
-                ImGui::PushID(((void *)(intptr_t)shape->id));
+                helpers::PushID_u32(shape->id);
 
                 const bool is_selected = shape->id == node_shape_id;
 
                 if (ImGui::Selectable(shape->data.visible_name.c_str(), is_selected) && !is_selected) {
                     node_shape_id = shape->id;
                     node_attr0 = shape->data.attr0_default;
-                    changed = true;
+                    upd_strong();
                 }
 
                 if (is_selected)
                     ImGui::SetItemDefaultFocus();
 
-                ImGui::PopID();
+                helpers::PopID_u32();
             }
 
             ImGui::EndCombo();
@@ -709,16 +758,11 @@ struct ObjectProperties {
     void show_attributes() {
         ImGui::Text("Operation smoothness:");
         if (ImGui::DragFloat4("##attr0", (float *)&node_attr0, 0.01, 0, 0, "%.3f", ImGuiSliderFlags_NoRoundToFormat)) {
-            changed = true;
-        } else {
-            change_on_deact_if_needed();
+            upd_weak();
         }
-    }
 
-    void change_on_deact_if_needed() {
-        /* if item was deactivated by selecting a different node - data was already saved for the prev node */
-        if (ImGui::IsItemDeactivated() && !selection_changed) {
-            changed = true;
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            no_upd_commit();
         }
     }
 

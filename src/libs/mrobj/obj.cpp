@@ -98,6 +98,7 @@ struct NodePool {
 static NodePool pool;
 static NodeId root_node_id;
 static uint32_t next_node_gen = 0;
+static NodeRevision next_node_revision = NODE_REVISION_INVALID + 1;
 static ShapeRegistry shape_registry;
 
 void init() {
@@ -149,6 +150,14 @@ NodeId get_node_id_by_pool_idx(uint32_t idx) {
     return pool.slots[idx].node.id;
 }
 
+static NodeRevision get_next_node_revision() {
+    return next_node_revision++;
+}
+
+NodeRevision bump_revision(NodeId node_id) {
+    return get_node(node_id).revision = get_next_node_revision();
+}
+
 static NodeId allocate_node_id() {
     uint64_t pool_idx = pool.get_slot();
     uint64_t gen = next_node_gen++;
@@ -164,6 +173,7 @@ NodeId create_node(NodeType node_type, std::string_view node_name) {
     Node &node = get_node(node_id);
 
     node.id = node_id;
+    node.revision = get_next_node_revision();
     node.type = node_type;
     node.name = std::move(name_copy);
     node.op = NodeOperation::NONE;
