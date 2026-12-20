@@ -250,7 +250,6 @@ static void show_objects_tab() {
 
 /* TODO: add toggling orthgonal/perspective */
 /* TODO: maybe add setting camera parameters directly (as numbers) */
-/* TODO: add rotating camera and changing orbit_radius by using mouse on the main part of viewport */
 /* TODO: maybe fix "gimbal lock" in the ViewManipulate */
 /* TODO: add ability to center on an object */
 /* TODO: refactor into multiple components, at least move out the camera logic */
@@ -272,10 +271,12 @@ struct Viewport {
     float camera_z_far = 1000.0f;            /* TODO: maybe make configurable? */
     glm::mat4 proj;
 
+    bool node_guizmo_using_stored = false;
+    bool node_dirty = false;
+
   public:
     /* if node was changed (pos, rot or scale) this frame by the viewport, */
     /* stores a reference to it, otherwise equals NodeRef::null() */
-    obj::NodeRef manipulated_node = obj::NodeRef::null(); /* TODO: probably remove */
 
     void show() {
         update_viewport_resolution();
@@ -359,12 +360,18 @@ struct Viewport {
 
     /* returns wherther the guizmo is being used (not whether node transform is updated) */
     bool show_node_manipulate_guizmo() {
-        manipulated_node = obj::NodeRef::null();
-
         obj::NodeRef node = selected_node;
 
-        if (!node.exists())
+        if (!node.exists()) {
+            if (node_dirty) {
+                commit();
+            }
+
+            node_dirty = false;
+            node_guizmo_using_stored = false;
+
             return false;
+        }
 
         /* TODO: make operation and mode selectable, ImGuizmo::LOCAL should be fine now that scaling is uniform */
         /* TODO: maybe vendor/fork ImGuizmo and add ability to have only the uniform scaling guizmo */
@@ -375,12 +382,23 @@ struct Viewport {
 
         /* TODO: add snapping */
         /* FIXME: while rotating around 1 axis the other 2 change, maybe do something about this */
-        if (ImGuizmo::Manipulate((float *)&view, (float *)&proj, operation, mode, (float *)&m)) {
-            manipulated_node = node;
+
+        bool changed = ImGuizmo::Manipulate((float *)&view, (float *)&proj, operation, mode, (float *)&m);
+        bool is_using = ImGuizmo::IsUsing();
+
+        if (changed) {
             set_node_matrix(node, m);
+            node_dirty = true;
         }
 
-        return ImGuizmo::IsUsingAny();
+        if (node_guizmo_using_stored && !is_using && node_dirty) {
+            commit();
+            node_dirty = false;
+        }
+
+        node_guizmo_using_stored = is_using;
+
+        return is_using;
     }
 
     bool show_view_guizmo(ImVec2 window_pos, ImVec2 window_size, bool is_manipulating_node) {
