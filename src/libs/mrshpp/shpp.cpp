@@ -133,6 +133,9 @@ struct PreprocCtx {
 
     /* keys that should be ignored because "#pragma once" has been encountered in them */
     std::unordered_set<std::string> reserved_keys;
+
+    /* works because #include directives are not affected by #define/#ifdef */
+    std::unordered_set<std::string> encountered_keys;
 };
 
 static Status handle_include(const std::string &include_key, PreprocCtx &ctx, std::string &error) {
@@ -142,26 +145,34 @@ static Status handle_include(const std::string &include_key, PreprocCtx &ctx, st
     }
 
     if (ctx.reserved_keys.contains(include_key)) {
-        ctx.fout << "#line 1" << "\n";
         return Status::OK;
     }
 
+    if (ctx.encountered_keys.contains(include_key)) {
+        error = std::format("Infinity recursion detected, repeated (whichin itself) key: \"{}\"", include_key);
+        return Status::ERROR;
+    }
+
+    ctx.fout << "#line 1" << "\n";
     ctx.st.push({include_key, ctx.im._kvs[include_key], 0});
+    ctx.encountered_keys.insert(include_key);
 
     return Status::OK;
 }
 
 static Status preprocess(std::ostream &fout, std::string_view sin, IncludeMap &im, std::string &error,
                          std::string own_key) {
-    PreprocCtx ctx{fout, im, {}, {}};
+    PreprocCtx ctx{fout, im, {}, {}, {}};
 
     ctx.st.push({own_key, sin, 0});
+    ctx.encountered_keys.insert(own_key);
 
     while (!ctx.st.empty()) {
         auto &[key, text, line_idx] = ctx.st.top();
 
         if (text.size() == 0) {
             ctx.st.pop();
+            ctx.encountered_keys.erase(key);
 
             if (!ctx.st.empty()) {
                 /* #line is 1-based */
@@ -210,7 +221,7 @@ static Status preprocess(std::ostream &fout, std::string_view sin, IncludeMap &i
             line_idx++;
         } else {
             text = {};
-            /* no need to update line_idx */
+            line_idx++;
         }
     }
 
