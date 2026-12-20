@@ -29,7 +29,7 @@ static constexpr std::array includes{
     std::pair{"camera.h.glsl", "res/shaders/camera.h.glsl"},
 };
 
-/* TODO: add a lib for interacting with file system and move this there */
+/* TODO: embed shaders into the binary */
 /**
  * @brief Resolves a resource path relative to the executable location to an UTF-8 encoded absolute path.
  *

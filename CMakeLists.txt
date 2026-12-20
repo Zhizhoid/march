@@ -70,8 +70,8 @@ target_link_libraries(march PRIVATE
 
 add_custom_target(copy_resources ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_CURRENT_SOURCE_DIR}/res"
-            "${CMAKE_CURRENT_BINARY_DIR}/res"
+            "${CMAKE_SOURCE_DIR}/res"
+            "${CMAKE_BINARY_DIR}/res"
     COMMENT "Copying resources to output directory"
 )
 add_dependencies(march copy_resources)
