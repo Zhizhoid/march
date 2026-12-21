@@ -1,10 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+
+#include "support/helpers.hpp"
 
 #include <mrcommon.hpp>
 #include <mrshpp.hpp>
 #include <string>
 
 using namespace mr;
+using namespace std::string_literals;
 
 TEST_CASE("shpp::preprocess_str") {
 #define ADD_SV(key, val) REQUIRE(im.add_sv(key, val) == Status::OK)
@@ -320,40 +324,90 @@ TEST_CASE("shpp::preprocess_str") {
                           "#line 3\n"  // out of b
                           "#line 2\n"; // out of a
     }
-    SECTION("unknown key #0 (control)") {
+    SECTION("unknown key") {
+        ADD_SV("Foo", "bar");
+
+        std::string key;
+        // clang-format off
+        MR_TEST_GENERATE(key,
+            "Foo ",
+            " Foo",
+            "Fooo",
+            "Fo",
+            "F",
+            "FOO",
+            "foo",
+            "fOO",
+            "fOo",
+            "foO"
+        );
+        // clang-format on
+
+        initial_code = "#include \""s + key + "\"";
+
+        expected_ret = Status::ERROR;
+    }
+    SECTION("parsing #include: valid syntax") {
         ADD_SV("foo", "bar");
-        initial_code = "#include \"foo\"";
+
+        // clang-format off
+        MR_TEST_GENERATE(initial_code,
+            "#include \"foo\"",
+            " #include \"foo\"",
+            "   #include \"foo\"",
+            "#include \"foo\" ",
+            "#include \"foo\"   ",
+            "#include \"foo\" some text that is ignored",
+            "#include \"foo\"some text that is ignored",
+            "#include \"foo\" // some text that is ignored",
+            "#include \"foo\"// some text that is ignored",
+            "#include \"foo\"\"some text that is ignored\"",
+            "# include \"foo\"",
+            "#  include \"foo\"",
+            "#include   \"foo\"",
+            "#include\"foo\"",
+            "   #   include     \"foo\"     "
+        );
+        // clang-format on
 
         expected_result = "#line 1\n"
                           "bar\n"
                           "#line 2\n";
     }
-    SECTION("unknown key #1") {
+    SECTION("parsing #include: malformed syntax") {
         ADD_SV("foo", "bar");
-        initial_code = "#include \"foo \"";
+
+        // clang-format off
+        MR_TEST_GENERATE(initial_code,
+            "#include /* */ \"foo\"", /* comments are not respected */
+            "#include _ \"foo\"",
+            "#include \"foo",
+            "#include foo",
+            "#include foo\"",
+            "#include \"\""
+        );
+        // clang-format on
 
         expected_ret = Status::ERROR;
     }
-    SECTION("unknown key #2") {
+    SECTION("parsing #include: not an #include") {
         ADD_SV("foo", "bar");
-        initial_code = "#include \" foo\"";
 
-        expected_ret = Status::ERROR;
-    }
-    SECTION("unknown key #3") {
-        ADD_SV("foo", "bar");
-        initial_code = "#include \"fooo\"";
+        // clang-format off
+        MR_TEST_GENERATE(initial_code,
+            "#includeasdf \"foo\"",
+            "#includes \"foo\"",
+            "#include_ \"foo\"",
+            "#INCLUDE \"foo\"",
+            "#includ \"foo\"",
+            "#i \"foo\""
+        );
+        // clang-format on
 
-        expected_ret = Status::ERROR;
-    }
-    SECTION("unknown key #4") {
-        ADD_SV("foo", "bar");
-        initial_code = "#include \"fo\"";
-
-        expected_ret = Status::ERROR;
+        expected_result = initial_code + '\n';
     }
 
-    /* TODO: test parsing, e.g. (#  include  "a"), etc. */
+    /* TODO: add "parsing #pragma once" tests */
 
     std::string result = "";
     std::string error = "";

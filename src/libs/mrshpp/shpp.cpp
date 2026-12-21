@@ -67,13 +67,27 @@ static LineType parse_include(size_t &i, std::string_view line, std::string &inc
     return LineType::INCLUDE;
 }
 
+static bool is_token_delim(char c) {
+    return is_whitespace(c) || c == '"';
+}
+
+static bool is_token(std::string_view s, std::string_view token) {
+    if (!s.starts_with(token))
+        return false;
+
+    if (s.size() == token.size())
+        return true;
+
+    return is_token_delim(s[token.size()]);
+}
+
 static LineType parse_pragma(size_t &i, std::string_view line, std::string &error) {
     if (i == line.size()) {
         error = std::format("Unexpected end of line at '{}'", line.substr(i));
         return LineType::MALFORMED;
     }
 
-    if (line.substr(i).starts_with("once")) {
+    if (is_token(line.substr(i), "once")) {
         i += MR_SHPP_CONST_STRLEN("once");
 
         if (i < line.size() && !is_whitespace(line[i]))
@@ -99,14 +113,14 @@ static LineType parse_line(std::string_view line, std::string &include_key, std:
 
     skip_whitespace(i, line);
 
-    if (line.substr(i).starts_with("include")) {
+    if (is_token(line.substr(i), "include")) {
         i += MR_SHPP_CONST_STRLEN("include");
         skip_whitespace(i, line);
 
         return parse_include(i, line, include_key, error);
     }
 
-    if (line.substr(i).starts_with("pragma")) {
+    if (is_token(line.substr(i), "pragma")) {
         i += MR_SHPP_CONST_STRLEN("pragma");
 
         if (i < line.size() && !is_whitespace(line[i]))
