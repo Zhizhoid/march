@@ -145,6 +145,7 @@ static Status handle_include(const std::string &include_key, PreprocCtx &ctx, st
     }
 
     if (ctx.reserved_keys.contains(include_key)) {
+        ctx.fout << "#line " << ctx.st.top().line_idx + 2 << "\n";
         return Status::OK;
     }
 
@@ -205,6 +206,7 @@ static Status preprocess(std::ostream &fout, std::string_view sin, IncludeMap &i
 
         case LineType::PRAGMA_ONCE:
             ctx.reserved_keys.insert(key);
+            fout << "#line " << line_idx + 2 << "\n";
             break;
         }
 

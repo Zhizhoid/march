@@ -20,12 +20,37 @@ TEST_CASE("shpp::preprocess_str") {
 
         expected_result = "";
     }
+    SECTION("non-empty source code, empty im #1") {
+        initial_code = "foo\n";
+
+        expected_result = "foo\n";
+    }
+    SECTION("non-empty source code, empty im #2") {
+        initial_code = "foo";
+
+        expected_result = "foo\n";
+    }
     SECTION("empty source code, non-empty im") {
         ADD_SV("a", "b");
         ADD_SV("c", "d");
         initial_code = "";
 
         expected_result = "";
+    }
+    SECTION("empty header body") {
+        ADD_SV("foo", "");
+        initial_code = "#include \"foo\"";
+
+        expected_result = "#line 1\n"
+                          "#line 2\n";
+    }
+    SECTION("header body with only a single new line character") {
+        ADD_SV("foo", "\n");
+        initial_code = "#include \"foo\"";
+
+        expected_result = "#line 1\n"
+                          "\n"
+                          "#line 2\n";
     }
     SECTION("simple #1") {
         ADD_SV("header.h.glsl", "const float X = 2.0;\n");
@@ -53,7 +78,7 @@ TEST_CASE("shpp::preprocess_str") {
                           "foo\n"
                           "#line 2\n";
     }
-    SECTION("no trailing new line #1") {
+    SECTION("no trailing new line #1 (no new line in source)") {
         ADD_SV("h", "foo\n");
         initial_code = "#include \"h\"";
 
@@ -61,7 +86,7 @@ TEST_CASE("shpp::preprocess_str") {
                           "foo\n"
                           "#line 2\n";
     }
-    SECTION("no trailing new line #2") {
+    SECTION("no trailing new line #2 (no new line in source and header)") {
         ADD_SV("h", "foo");
         initial_code = "#include \"h\"";
 
@@ -69,7 +94,7 @@ TEST_CASE("shpp::preprocess_str") {
                           "foo\n"
                           "#line 2\n";
     }
-    SECTION("no trailing new line #2") {
+    SECTION("no trailing new line #3 (no new line in header)") {
         ADD_SV("h", "foo");
         initial_code = "#include \"h\"\n";
 
@@ -77,7 +102,7 @@ TEST_CASE("shpp::preprocess_str") {
                           "foo\n"
                           "#line 2\n";
     }
-    SECTION("empty header name") {
+    SECTION("empty key") {
         ADD_SV("", "foo");
         initial_code = "#include \"\"";
 
@@ -114,7 +139,12 @@ TEST_CASE("shpp::preprocess_str") {
 
         expected_ret = Status::ERROR;
     }
-    SECTION("infinite recursion #2") {
+    SECTION("infinite recursion #1") {
+        initial_code = "#include \"shader.glsl\"";
+
+        expected_ret = Status::ERROR;
+    }
+    SECTION("infinite recursion #3") {
         ADD_SV("a", "#include \"b\"");
         ADD_SV("b", "#include \"a\"");
         initial_code = "#include \"a\"";
@@ -192,16 +222,18 @@ TEST_CASE("shpp::preprocess_str") {
                        "#include \"b\"\n";
 
         expected_result = "#line 1\n"
+                          "#line 2\n"
                           "foo\n"
                           "#line 2\n"
                           "\n"
                           "\n"
+                          "#line 5\n"
                           "sep\n"
                           "#line 1\n"
                           "bar\n"
                           "#line 7\n";
     }
-    SECTION("#pragma once_again #1") {
+    SECTION("#pragma once #2") {
         ADD_SV("a", "#pragma once_again\nfoo");
         ADD_SV("b", "bar");
         initial_code = "#include \"a\"\n"
@@ -225,6 +257,100 @@ TEST_CASE("shpp::preprocess_str") {
                           "#line 1\n"
                           "bar\n"
                           "#line 7\n";
+    }
+    SECTION("infinite recursion with #pragma once #1") {
+        ADD_SV("a", "#pragma once\n"
+                    "#include \"a\"");
+        initial_code = "#include \"a\"";
+
+        expected_result = "#line 1\n"  // in a
+                          "#line 2\n"  // replacing #pragma line
+                          "#line 3\n"  // replacing #include line
+                          "#line 2\n"; // out of a
+    }
+    SECTION("infinite recursion with #pragma once #2") {
+        initial_code = "#pragma once\n"
+                       "#include \"shader.glsl\"";
+        ADD_SV("shader.glsl", initial_code);
+
+        expected_result = "#line 2\n"  // replacing #pragma line
+                          "#line 3\n"; // replacing #include line
+    }
+    SECTION("infinite recursion with #pragma once #3") {
+        initial_code = "#pragma once\n"
+                       "#include \"shader.glsl\"\n"
+                       "foo\n";
+        ADD_SV("shader.glsl", initial_code);
+
+        expected_result = "#line 2\n" // replacing #pragma line
+                          "#line 3\n" // replacing #include line
+                          "foo\n";
+    }
+    SECTION("infinite recursion with #pragma once #4") {
+        initial_code = "#pragma once\n"
+                       "#include \"shader.glsl\"";
+
+        expected_ret = Status::ERROR; /* "shader.glsl" is not added to im */
+    }
+    SECTION("infinite recursion with #pragma once #5") {
+        ADD_SV("a", "#pragma once\n"
+                    "#include \"b\"");
+        ADD_SV("b", "#include \"a\"");
+        initial_code = "#include \"a\"";
+
+        expected_result = "#line 1\n"  // in a
+                          "#line 2\n"  // replacing #pragma line
+                          "#line 1\n"  // in b
+                          "#line 2\n"  // replacing #include line
+                          "#line 3\n"  // out of b
+                          "#line 2\n"; // out of a
+    }
+    SECTION("infinite recursion with #pragma once #6") {
+        ADD_SV("a", "#pragma once\n"
+                    "#include \"b\"");
+        ADD_SV("b", "#pragma once\n"
+                    "#include \"a\"");
+        initial_code = "#include \"a\"";
+
+        expected_result = "#line 1\n"  // in a
+                          "#line 2\n"  // replacing #pragma line
+                          "#line 1\n"  // in b
+                          "#line 2\n"  // replacing #pragma line
+                          "#line 3\n"  // replacing #include line
+                          "#line 3\n"  // out of b
+                          "#line 2\n"; // out of a
+    }
+    SECTION("unknown key #0 (control)") {
+        ADD_SV("foo", "bar");
+        initial_code = "#include \"foo\"";
+
+        expected_result = "#line 1\n"
+                          "bar\n"
+                          "#line 2\n";
+    }
+    SECTION("unknown key #1") {
+        ADD_SV("foo", "bar");
+        initial_code = "#include \"foo \"";
+
+        expected_ret = Status::ERROR;
+    }
+    SECTION("unknown key #2") {
+        ADD_SV("foo", "bar");
+        initial_code = "#include \" foo\"";
+
+        expected_ret = Status::ERROR;
+    }
+    SECTION("unknown key #3") {
+        ADD_SV("foo", "bar");
+        initial_code = "#include \"fooo\"";
+
+        expected_ret = Status::ERROR;
+    }
+    SECTION("unknown key #4") {
+        ADD_SV("foo", "bar");
+        initial_code = "#include \"fo\"";
+
+        expected_ret = Status::ERROR;
     }
 
     /* TODO: test parsing, e.g. (#  include  "a"), etc. */
