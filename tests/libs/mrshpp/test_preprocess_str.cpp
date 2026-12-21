@@ -324,6 +324,18 @@ TEST_CASE("shpp::preprocess_str") {
                           "#line 3\n"  // out of b
                           "#line 2\n"; // out of a
     }
+    SECTION("comments are not respected") {
+        ADD_SV("foo", "bar");
+        initial_code = "/*\n"
+                       "#include \"foo\"\n"
+                       "*/";
+
+        expected_result = "/*\n"
+                          "#line 1\n"
+                          "bar\n"
+                          "#line 3\n"
+                          "*/\n";
+    }
     SECTION("unknown key") {
         ADD_SV("Foo", "bar");
 

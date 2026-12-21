@@ -15,11 +15,6 @@ class FailedSectionListener : public Catch::EventListenerBase {
         sections.push_back(info.name);
     }
 
-    // void testCasePartialEnded(Catch::TestCaseStats const &stats, uint64_t partNumber) override {
-    //     // if (stats.)
-    //     std::cerr << "MYTEST END: " << partNumber << ", " << stats.aborting << std::endl;
-    // }
-
     void assertionEnded(Catch::AssertionStats const &stats) override {
         if (stats.assertionResult.isOk())
             return;
