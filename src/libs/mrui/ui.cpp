@@ -146,14 +146,14 @@ struct ObjectTree {
             flags |= ImGuiTreeNodeFlags_Selected;
         }
 
-        ImGui::SetNextItemStorageID((ImGuiID)obj::get_gen(node->id));
-
         if (node->type == obj::NodeType::OBJECT) {
             flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_Bullet;
         }
 
-        bool is_open_scene = ImGui::TreeNodeEx((void *)(intptr_t)node->id, flags, "%s", node->name.c_str()) &&
-                             node->type == obj::NodeType::SCENE;
+        helpers::PushID_u32(obj::get_gen(node->id));
+
+        bool is_open_scene =
+            ImGui::TreeNodeEx("##node", flags, "%s", node->name.c_str()) && node->type == obj::NodeType::SCENE;
 
         /* TODO: style buttons */
         if (ImGui::BeginPopupContextItem()) {
@@ -177,6 +177,8 @@ struct ObjectTree {
             show_scene_children(obj::SceneRef(node));
             ImGui::TreePop();
         }
+
+        helpers::PopID_u32();
     }
 
     /* FIXME: currently deletes are delayed by one frame, maybe could be fixed by first traversing the tree to check for
