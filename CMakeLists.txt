@@ -79,12 +79,6 @@ if(WIN32)
     set_target_properties(march PROPERTIES
         WIN32_EXECUTABLE "$<CONFIG:Release>"
     )
-
-    if(MSVC)
-        target_link_options(march PRIVATE
-            "$<$<CONFIG:Release>:/ENTRY:mainCRTStartup>"
-        )
-    endif()
 endif()
 
 # res
