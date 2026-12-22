@@ -1,6 +1,5 @@
 #include "ui_handlers.hpp"
 
-#include <cassert>
 #include <mrlogs.hpp>
 #include <mrobj.hpp>
 #include <mrproject.hpp>
@@ -105,7 +104,10 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
 }
 
 static void handle_node_delete(ui::EventDataNodeDelete *data) {
-    assert(obj::node_exists(data->node_id));
+    if (!obj::node_exists(data->node_id)) {
+        MR_LOG_DEBUG("Node to delete does not exist: (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
+        return;
+    }
 
     obj::delete_node(data->node_id);
 
@@ -113,7 +115,10 @@ static void handle_node_delete(ui::EventDataNodeDelete *data) {
 }
 
 static void handle_node_update(ui::EventDataNodeUpdate *data) {
-    assert(obj::node_exists(data->node_id));
+    if (!obj::node_exists(data->node_id)) {
+        MR_LOG_DEBUG("Node to update does not exist: (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
+        return;
+    }
 
     obj::NodeRef node(data->node_id);
 
