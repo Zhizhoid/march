@@ -74,6 +74,20 @@ target_link_libraries(march PRIVATE
     ${MARCH_LIBS}
 )
 
+# make command prompt not appear when lauching the Windows Release executable
+if(WIN32)
+    set_target_properties(march PROPERTIES
+        WIN32_EXECUTABLE "$<CONFIG:Release>"
+    )
+
+    if(MSVC)
+        target_link_options(march PRIVATE
+            "$<$<CONFIG:Release>:/ENTRY:mainCRTStartup>"
+        )
+    endif()
+endif()
+
+# res
 add_custom_target(copy_resources ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_SOURCE_DIR}/res"
@@ -82,6 +96,7 @@ add_custom_target(copy_resources ALL
 )
 add_dependencies(march copy_resources)
 
+# tests
 if (BUILD_TESTING)
     add_subdirectory(deps/Catch2)
     add_subdirectory(tests)
