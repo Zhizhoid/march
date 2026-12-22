@@ -410,6 +410,8 @@ TEST_CASE("shpp::preprocess_str") {
             "#includeasdf \"foo\"",
             "#includes \"foo\"",
             "#include_ \"foo\"",
+            "_#include \"foo\"",
+            "#_include \"foo\"",
             "#INCLUDE \"foo\"",
             "#includ \"foo\"",
             "#i \"foo\""
@@ -418,8 +420,50 @@ TEST_CASE("shpp::preprocess_str") {
 
         expected_result = initial_code + '\n';
     }
+    SECTION("parsing #pragma once: valid syntax") {
+        ADD_SV("foo", "bar");
 
-    /* TODO: add "parsing #pragma once" tests */
+        // clang-format off
+        MR_TEST_GENERATE(initial_code,
+            "#pragma once",
+            "   #pragma once",
+            "#  pragma once",
+            "#pragma    once",
+            "#pragma once   ",
+            "   #   pragma  once    ",
+            "#pragma once // some text that is ignored",
+            "#pragma once /* some text that is ignored */",
+            "#pragma once some text that is ignored"
+        );
+        // clang-format on
+
+        expected_result = "#line 2\n";
+    }
+    SECTION("parsing #pragma once: not a #pragma once") {
+        ADD_SV("foo", "bar");
+
+        // clang-format off
+        MR_TEST_GENERATE(initial_code,
+            "#pragma",
+            "#pragma\n",
+            "#pragma ",
+            "#pragma_",
+            "#pragmas",
+            "#pragm",
+            "#pragm once",
+            "#pragma oncee",
+            "#pragma onc",
+            "_pragma once",
+            "#pragma_ once",
+            "#_pragma once",
+            "#pragma once\""
+        );
+        // clang-format on
+
+        expected_result = initial_code;
+        if (!expected_result.empty() && expected_result[expected_result.size() - 1] != '\n')
+            expected_result += '\n';
+    }
 
     std::string result = "";
     std::string error = "";

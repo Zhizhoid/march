@@ -81,10 +81,10 @@ static bool is_token(std::string_view s, std::string_view token) {
     return is_token_delim(s[token.size()]);
 }
 
-static LineType parse_pragma(size_t &i, std::string_view line, std::string &error) {
+/* if not recognized as "#pragma once", treat the line as a regular line (without errors) */
+static LineType parse_pragma(size_t &i, std::string_view line) {
     if (i == line.size()) {
-        error = std::format("Unexpected end of line at '{}'", line.substr(i));
-        return LineType::MALFORMED;
+        return LineType::REGULAR;
     }
 
     if (is_token(line.substr(i), "once")) {
@@ -128,7 +128,7 @@ static LineType parse_line(std::string_view line, std::string &include_key, std:
 
         skip_whitespace(i, line);
 
-        return parse_pragma(i, line, error);
+        return parse_pragma(i, line);
     }
 
     return LineType::REGULAR;
