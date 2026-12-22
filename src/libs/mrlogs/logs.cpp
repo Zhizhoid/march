@@ -103,6 +103,7 @@ void vlog(Level level, const char *format_str, va_list args) {
     printf("%s\n", formatted.c_str());
 }
 
+/* TODO: add logging to file (with log rotation) from a worker thread */
 void log(Level level, const char *format_str, ...) {
     va_list args;
     va_start(args, format_str);
