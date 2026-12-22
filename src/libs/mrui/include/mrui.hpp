@@ -49,6 +49,7 @@ enum class EventType {
     NODE_CREATE,
     NODE_DELETE,
     NODE_UPDATE,
+    NODE_REPARENT,
     VIEWPORT_RENDER,
     VIEWPORT_SELECT_NODE,
     PROJECT_SAVE,
@@ -62,22 +63,20 @@ enum class EventType {
     UB_REDO,
 };
 
-/* TODO: use obj::NodeRef instead of obj::NodeId */
 struct EventDataNodeCreate {
     obj::NodeType node_type;
     std::string_view node_name;
-    obj::NodeId parent_id;
-    obj::NodeId prev_child_id;
+    obj::SceneRef parent;
+    obj::NodeRef prev_child;
 
-    obj::NodeId out_new_node_id;
+    obj::NodeRef out_new_node;
 };
 
 /* TODO: use obj::NodeRef instead of obj::NodeId */
 struct EventDataNodeDelete {
-    obj::NodeId node_id;
+    obj::NodeRef node;
 };
 
-/* TODO: use obj::NodeRef instead of obj::NodeId */
 struct EventDataNodeUpdate {
     // clang-format off
     static constexpr uint64_t FLAG_NAME         = 0x00000001;
@@ -89,7 +88,7 @@ struct EventDataNodeUpdate {
     static constexpr uint64_t FLAGS_ALL         = (uint64_t)-1;
     // clang-format on
 
-    obj::NodeId node_id;
+    obj::NodeRef node;
     uint64_t upd_flags;
 
     std::string_view name;
@@ -98,6 +97,12 @@ struct EventDataNodeUpdate {
     float op_factor;
     obj::ShapeId shape_id;
     glm::vec4 attr0;
+};
+
+struct EventDataNodeReparent {
+    obj::NodeRef node;
+    obj::SceneRef parent;
+    obj::NodeRef prev_child;
 };
 
 struct EventDataViewportRender {

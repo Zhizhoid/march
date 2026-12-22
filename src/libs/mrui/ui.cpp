@@ -4,6 +4,7 @@
 
 #include <ImGuizmo.h>
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <functional>
 #include <imgui.h>
@@ -46,6 +47,8 @@ constexpr float VIEWPORT_CAMERA_MOUSE_ORBIT_SPEED = 3.0f * glm::pi<float>();
 
 constexpr float SCALE_MIN = 0.01f;
 constexpr float SCALE_MAX = std::numeric_limits<float>::max();
+
+constexpr const char *DND_OBJ_TREE_NODE = "DND_OBJ_TREE_NODE";
 
 static EditorState state;
 static editor_settings::SettingsManager settings_manager;
@@ -90,10 +93,55 @@ void deinit() {
     rlImGuiShutdown();
 }
 
+struct ScheduledActions {
+  public:
+    using ActionCb = std::function<void()>;
+
+    void begin() {
+        q = {};
+    }
+
+    void push(ActionCb action) {
+        q.push(action);
+    }
+
+    void end() {
+        while (!q.empty()) {
+            q.front()();
+            q.pop();
+        }
+    }
+
+  private:
+    std::queue<ActionCb> q;
+};
+
+ScheduledActions scheduled_actions;
+
+/* returned prev_child may be null() */
+static std::pair<obj::SceneRef, obj::NodeRef> get_target_parent_and_prev_child_by_selected_node(obj::NodeRef node) {
+    obj::SceneRef parent;
+    obj::NodeRef prev_child;
+
+    if (!node.exists()) {
+        parent = obj::SceneRef(obj::get_root_node_id());
+        prev_child = parent.get_last_child();
+    } else if (node->type == obj::NodeType::SCENE) {
+        parent = obj::SceneRef(node);
+        prev_child = parent.get_last_child();
+    } else {
+        parent = node.get_parent();
+        prev_child = node;
+    }
+
+    return {parent, prev_child};
+}
+
 /* TODO: add multi-selection */
 obj::NodeRef selected_node = obj::NodeRef::null();
 
 /* TODO: maybe handle objects with missing shapes */
+/* TODO: allow dropping DND in between nodes (or at least as the first child) */
 struct ObjectTree {
   private:
     obj::NodeRef node_to_delete = obj::NodeRef::null();
@@ -107,13 +155,17 @@ struct ObjectTree {
             selected_node = obj::NodeRef::null();
         }
 
+        ImVec2 empty_space_after_size = ImGui::GetContentRegionAvail();
+        empty_space_after_size.y = glm::max(empty_space_after_size.y, 60.0f);
+        show_empty_space("##empty_space_after", empty_space_after_size);
+
         if (node_to_delete.exists()) {
             if (selected_node == node_to_delete) {
                 selected_node = obj::NodeRef::null();
             }
 
             EventDataNodeDelete evt_data = {
-                .node_id = node_to_delete->id,
+                .node = node_to_delete,
             };
 
             dispatch_event(EventType::NODE_DELETE, &evt_data);
@@ -130,6 +182,18 @@ struct ObjectTree {
     }
 
   private:
+    void show_empty_space(const char *label, ImVec2 size) {
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(5, 5));
+
+        if (ImGui::BeginChild(label, size, ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoBackground)) {
+            ImGui::InvisibleButton("##dnd_target", ImGui::GetContentRegionAvail());
+            show_node_dnd_target(obj::NodeRef::null());
+        }
+        ImGui::EndChild();
+
+        ImGui::PopStyleVar();
+    }
+
     void show_scene_children(obj::SceneRef scene) {
         for (auto child = scene.get_first_child(); child.exists(); child = child.get_next_child()) {
             show_node(child);
@@ -154,6 +218,13 @@ struct ObjectTree {
 
         bool is_open_scene =
             ImGui::TreeNodeEx("##node", flags, "%s", node->name.c_str()) && node->type == obj::NodeType::SCENE;
+
+        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
+            ImGui::SetDragDropPayload(DND_OBJ_TREE_NODE, &node->id, sizeof(obj::NodeId));
+            ImGui::EndDragDropSource();
+        }
+
+        show_node_dnd_target(node);
 
         /* TODO: style buttons */
         if (ImGui::BeginPopupContextItem()) {
@@ -181,6 +252,53 @@ struct ObjectTree {
         helpers::PopID_u32();
     }
 
+    void show_node_dnd_target(obj::NodeRef node) {
+        if (ImGui::BeginDragDropTarget()) {
+            if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload(DND_OBJ_TREE_NODE)) {
+                assert(payload->DataSize == sizeof(obj::NodeId));
+                obj::NodeRef dropped_node(*(obj::NodeId *)payload->Data);
+                handle_node_dnd(dropped_node, node);
+            }
+            ImGui::EndDragDropTarget();
+        }
+    }
+
+    void handle_node_dnd(obj::NodeRef dropped_node, obj::NodeRef target_node) {
+        if (!dropped_node.exists()) {
+            MR_LOG_DEBUG("Dropped node (" MR_OBJ_FS_NODE_ID ") (to " MR_OBJ_FS_NODE_ID ") no longer exists",
+                         dropped_node.node_id, target_node.node_id);
+            return;
+        }
+
+        MR_LOG_DEBUG("Dropped node " MR_OBJ_FS_NODE_ID " to " MR_OBJ_FS_NODE_ID, dropped_node->id, target_node.node_id);
+
+        auto [parent, prev_child] = get_target_parent_and_prev_child_by_selected_node(target_node);
+
+        if (parent.is_descendant_of_incl(dropped_node)) {
+            MR_LOG_DEBUG("Cannot reparent node: " MR_OBJ_FS_NODE_ID " is a descendant of " MR_OBJ_FS_NODE_ID,
+                         dropped_node.node_id, parent.node_id);
+            return;
+        }
+
+        /* prev_child == dropped_node implies prev_child.exists() */
+        if (prev_child == dropped_node) {
+            prev_child = prev_child.get_prev_child();
+        }
+
+        EventDataNodeReparent evt_data = {
+            .node = dropped_node,
+            .parent = parent,
+            .prev_child = prev_child,
+        };
+
+        scheduled_actions.push([evt_data] mutable { //
+            /* TODO: maybe only commit on success */
+            /* TODO: error handling in cases like these needs rethinking, should it only happen in ui_handlers? */
+            dispatch_event(EventType::NODE_REPARENT, &evt_data);
+            commit();
+        });
+    }
+
     /* FIXME: currently deletes are delayed by one frame, maybe could be fixed by first traversing the tree to check for
      * deleted objects and only then drawing them (for delete shortcut just handle it before drawing and delete right
      * away) */
@@ -193,33 +311,20 @@ static ObjectTree object_tree;
 
 /* TODO: don't let adding more nodes than MR_MAX_OBJECTS, also display the current node count */
 static void add_node(obj::NodeType node_type, std::string_view node_name) {
-    obj::SceneRef parent;
-    obj::NodeId prev_child_id;
-
-    if (!selected_node.exists()) {
-        parent = obj::SceneRef(obj::get_root_node_id());
-        prev_child_id = parent->data.scene.last_child_id;
-    } else if (selected_node->type == obj::NodeType::SCENE) {
-        parent = obj::SceneRef(selected_node);
-        prev_child_id = parent->data.scene.last_child_id;
-    } else {
-        /* TODO: maybe use selected_node as prev_child instead? */
-        parent = selected_node.get_parent();
-        prev_child_id = selected_node->id;
-    }
+    auto [parent, prev_child] = get_target_parent_and_prev_child_by_selected_node(selected_node);
 
     EventDataNodeCreate evt_data{
         .node_type = node_type,
         .node_name = node_name,
-        .parent_id = parent->id,
-        .prev_child_id = prev_child_id,
-        .out_new_node_id = obj::NODE_ID_NULL,
+        .parent = parent,
+        .prev_child = prev_child,
+        .out_new_node = obj::NodeRef::null(),
     };
 
     dispatch_event(EventType::NODE_CREATE, &evt_data);
     commit();
 
-    selected_node = obj::NodeRef(evt_data.out_new_node_id);
+    selected_node = evt_data.out_new_node;
 }
 
 static void show_objects_tab() {
@@ -354,7 +459,7 @@ struct Viewport {
         }
 
         EventDataNodeUpdate evt_data;
-        evt_data.node_id = node->id;
+        evt_data.node = node;
         evt_data.upd_flags = EventDataNodeUpdate::FLAG_TRANSFORM;
         evt_data.transform = math::UniformTransform(m_local);
         dispatch_event(EventType::NODE_UPDATE, &evt_data);
@@ -788,7 +893,7 @@ struct ObjectProperties {
 
     EventDataNodeUpdate get_upd_event_data(obj::NodeRef node) {
         return EventDataNodeUpdate{
-            .node_id = node->id,
+            .node = node,
 
             .upd_flags = EventDataNodeUpdate::FLAGS_ALL,
 
@@ -826,31 +931,6 @@ static void handle_undo() {
 static void handle_redo() {
     dispatch_event(EventType::UB_REDO, NULL);
 }
-
-struct ScheduledActions {
-  public:
-    using ActionCb = std::function<void()>;
-
-    void begin() {
-        q = {};
-    }
-
-    void push(ActionCb action) {
-        q.push(action);
-    }
-
-    void end() {
-        while (!q.empty()) {
-            q.front()();
-            q.pop();
-        }
-    }
-
-  private:
-    std::queue<ActionCb> q;
-};
-
-ScheduledActions scheduled_actions;
 
 static void handle_shortcuts() {
     if (ImGui::Shortcut(ImGuiKey_Delete)) {

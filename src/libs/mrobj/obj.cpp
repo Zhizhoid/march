@@ -215,6 +215,7 @@ void delete_node(NodeId node_id) {
 /* if prev_child_id == NODE_ID_NULL, adds child as first child */
 void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id) {
     assert(child_id != root_node_id);
+    assert(child_id != prev_child_id);
 
     Node &child = get_node(child_id);
     assert(child.parent_id == NODE_ID_NULL);
@@ -276,6 +277,27 @@ void remove_child(NodeId child_id) {
     child.next_child_id = NODE_ID_NULL;
 
     make_model_global_dirty(child_id);
+}
+
+/* returns false if either ancestor or descendant does not exist */
+/* also returns true if ancestor and descendant are the same node */
+bool is_ancestor_incl(NodeId ancestor, NodeId descendant) {
+    if (!node_exists(ancestor) || !node_exists(descendant))
+        return false;
+
+    if (get_node(ancestor).type != NodeType::SCENE)
+        return false;
+
+    NodeId node_id = descendant;
+
+    while (node_id != root_node_id) {
+        if (node_id == ancestor)
+            return true;
+
+        node_id = get_node(node_id).parent_id;
+    }
+
+    return false;
 }
 
 void clear_root_scene() {

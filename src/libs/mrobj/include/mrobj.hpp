@@ -166,6 +166,8 @@ void delete_node(NodeId node_id);
 void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id);
 void remove_child(NodeId child_id);
 
+bool is_ancestor_incl(NodeId ancestor, NodeId descendant);
+
 void clear_root_scene();
 
 constexpr uint32_t get_gen(NodeId node_id) {
@@ -209,12 +211,13 @@ struct NodeRef {
     constexpr SceneRef get_parent();
 
     /* implies !is_null() */
-    constexpr bool exists();
+    inline bool exists();
 
-    constexpr void add_child(NodeRef child, NodeRef prev_child);
-    constexpr void orphan();
+    inline void add_child(NodeRef child, NodeRef prev_child);
+    inline void orphan();
+    inline bool is_descendant_of_incl(NodeRef ancestor);
 
-    constexpr NodeRevision bump_revision();
+    inline NodeRevision bump_revision();
 };
 
 struct SceneRef : NodeRef {
@@ -224,6 +227,8 @@ struct SceneRef : NodeRef {
 
     constexpr NodeRef get_first_child();
     constexpr NodeRef get_last_child();
+
+    inline bool is_ancestor_of_incl(NodeRef descendant);
 };
 
 /* NodeRef implementation */
@@ -257,16 +262,19 @@ constexpr NodeRef NodeRef::get_next_child() {
 constexpr SceneRef NodeRef::NodeRef::get_parent() {
     return SceneRef((*this)->parent_id);
 }
-constexpr bool NodeRef::exists() {
+inline bool NodeRef::exists() {
     return obj::node_exists(node_id);
 }
-constexpr void NodeRef::add_child(NodeRef child, NodeRef prev_child) {
+inline void NodeRef::add_child(NodeRef child, NodeRef prev_child) {
     obj::add_child(node_id, child.node_id, prev_child.node_id);
 }
-constexpr void NodeRef::orphan() {
+inline void NodeRef::orphan() {
     obj::remove_child(node_id);
 }
-constexpr NodeRevision NodeRef::bump_revision() {
+inline bool NodeRef::is_descendant_of_incl(NodeRef ancestor) {
+    return is_ancestor_incl(ancestor.node_id, node_id);
+}
+inline NodeRevision NodeRef::bump_revision() {
     return obj::bump_revision(node_id);
 }
 
@@ -281,6 +289,9 @@ constexpr NodeRef SceneRef::get_first_child() {
 }
 constexpr NodeRef SceneRef::get_last_child() {
     return NodeRef((*this)->data.scene.last_child_id);
+}
+inline bool SceneRef::is_ancestor_of_incl(NodeRef descendant) {
+    return is_ancestor_incl(node_id, descendant.node_id);
 }
 
 } // namespace mr::obj

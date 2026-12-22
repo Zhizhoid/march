@@ -19,6 +19,7 @@ static render::Renderer *renderer = NULL;
     X(  NODE_CREATE,                true,       true        )   \
     X(  NODE_DELETE,                true,       true        )   \
     X(  NODE_UPDATE,                true,       true        )   \
+    X(  NODE_REPARENT,              true,       true        )   \
     X(  VIEWPORT_RENDER,            false,      false       )   \
     X(  VIEWPORT_SELECT_NODE,       false,      true        )   \
     X(  PROJECT_SAVE,               false,      true        )   \
@@ -80,6 +81,18 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
         }
     }
 
+    if (!data->parent.exists()) {
+        MR_LOG_ERROR("Cannot create node: parent (" MR_OBJ_FS_NODE_ID ") does not exist", data->parent.node_id);
+        return;
+    }
+
+    if (data->prev_child.exists() && data->prev_child.get_parent() != data->parent) {
+        MR_LOG_ERROR("Cannot create node: prev_child (" MR_OBJ_FS_NODE_ID
+                     ") is not a child of parent (" MR_OBJ_FS_NODE_ID ") does not exist",
+                     data->prev_child.node_id, data->parent.node_id);
+        return;
+    }
+
     obj::NodeId node_id = obj::create_node(data->node_type, data->node_name);
     obj::NodeRef node(node_id);
     node->op = obj::NodeOperation::UNION; /* union by default */
@@ -91,11 +104,11 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
         node->data.object.attr0 = shape.data.attr0_default;
     }
 
-    obj::add_child(data->parent_id, node_id, data->prev_child_id);
+    data->parent.add_child(node, data->prev_child);
 
     /* no need to bump_revision() */
 
-    data->out_new_node_id = node_id;
+    data->out_new_node = node;
 
     MR_LOG_DEBUG("Created node:\n"
                  "node_id = " MR_OBJ_FS_NODE_ID "\n"
@@ -104,41 +117,79 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
 }
 
 static void handle_node_delete(ui::EventDataNodeDelete *data) {
-    if (!obj::node_exists(data->node_id)) {
-        MR_LOG_DEBUG("Node to delete does not exist: (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
+    if (!data->node.exists()) {
+        MR_LOG_ERROR("Node to delete does not exist: (node_id = " MR_OBJ_FS_NODE_ID ")", data->node.node_id);
         return;
     }
 
-    obj::delete_node(data->node_id);
+    obj::delete_node(data->node.node_id);
 
-    MR_LOG_DEBUG("Deleted node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
+    MR_LOG_DEBUG("Deleted node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node.node_id);
 }
 
 static void handle_node_update(ui::EventDataNodeUpdate *data) {
-    if (!obj::node_exists(data->node_id)) {
-        MR_LOG_DEBUG("Node to update does not exist: (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
+    if (!data->node.exists()) {
+        MR_LOG_ERROR("Node to update does not exist: (node_id = " MR_OBJ_FS_NODE_ID ")", data->node.node_id);
         return;
     }
 
-    obj::NodeRef node(data->node_id);
-
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_NAME)
-        node->name = data->name;
+        data->node->name = data->name;
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_TRANSFORM)
-        node->set_transform(data->transform);
+        data->node->set_transform(data->transform);
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_OP)
-        node->op = data->op;
+        data->node->op = data->op;
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_OP_FACTOR)
-        node->op_factor = data->op_factor;
-    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_SHAPE_ID && node->type == obj::NodeType::OBJECT)
-        node->data.object.shape_id = data->shape_id;
-    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_ATTR0 && node->type == obj::NodeType::OBJECT)
-        node->data.object.attr0 = data->attr0;
+        data->node->op_factor = data->op_factor;
+    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_SHAPE_ID && data->node->type == obj::NodeType::OBJECT)
+        data->node->data.object.shape_id = data->shape_id;
+    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_ATTR0 && data->node->type == obj::NodeType::OBJECT)
+        data->node->data.object.attr0 = data->attr0;
 
-    node.bump_revision();
+    data->node.bump_revision();
 
     /* too noisy for DEBUG log level */
-    MR_LOG_TRACE("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node_id);
+    MR_LOG_TRACE("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node.node_id);
+}
+
+static void handle_node_reparent(ui::EventDataNodeReparent *data) {
+    if (!data->node.exists()) {
+        MR_LOG_ERROR("Node to reparent does not exist: (" MR_OBJ_FS_NODE_ID ")", data->node.node_id);
+        return;
+    }
+
+    if (!data->parent.exists()) {
+        MR_LOG_ERROR("Cannot reparent node (" MR_OBJ_FS_NODE_ID "): parent (" MR_OBJ_FS_NODE_ID ") does not exist",
+                     data->node.node_id, data->parent.node_id);
+        return;
+    }
+
+    if (data->prev_child.exists() && data->prev_child.get_parent() != data->parent) {
+        MR_LOG_ERROR("Cannot reparent node (" MR_OBJ_FS_NODE_ID "): prev_child (" MR_OBJ_FS_NODE_ID
+                     ") is not a child of parent (" MR_OBJ_FS_NODE_ID ") does not exist",
+                     data->node.node_id, data->prev_child.node_id, data->parent.node_id);
+        return;
+    }
+
+    if (data->parent.is_descendant_of_incl(data->node)) {
+        MR_LOG_ERROR("Cannot reparent node: " MR_OBJ_FS_NODE_ID " is a descendant of " MR_OBJ_FS_NODE_ID,
+                     data->node.node_id, data->parent.node_id);
+        return;
+    }
+
+    if (data->prev_child == data->node) {
+        MR_LOG_ERROR("Cannot reparent node (" MR_OBJ_FS_NODE_ID ") prev_child is the same as node (" MR_OBJ_FS_NODE_ID
+                     ")",
+                     data->node.node_id, data->node.node_id);
+        return;
+    }
+
+    data->node.orphan();
+    data->parent.add_child(data->node, data->prev_child);
+
+    /* no need to bump_revision() */
+
+    MR_LOG_DEBUG("Reparanted node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node.node_id);
 }
 
 static void handle_viewport_render(ui::EventDataViewportRender *data) {
@@ -240,6 +291,9 @@ void event_handler_cb(ui::EventType type, void *data) {
         goto out;
     case ui::EventType::NODE_UPDATE:
         handle_node_update((ui::EventDataNodeUpdate *)data);
+        goto out;
+    case ui::EventType::NODE_REPARENT:
+        handle_node_reparent((ui::EventDataNodeReparent *)data);
         goto out;
     case ui::EventType::VIEWPORT_RENDER:
         handle_viewport_render((ui::EventDataViewportRender *)data);
