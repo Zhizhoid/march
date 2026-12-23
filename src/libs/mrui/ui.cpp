@@ -326,13 +326,18 @@ struct ObjectTree {
     }
 
     void show_pre_node_dnd_target_area(obj::NodeRef node) {
-        ImVec2 pos = ImVec2(ImGui::GetWindowPos().x, ImGui::GetCursorScreenPos().y);
-        float width = ImGui::GetWindowWidth();
+        ImVec2 hover_pos = ImVec2(ImGui::GetWindowPos().x, ImGui::GetCursorScreenPos().y);
+        float hover_width = ImGui::GetWindowWidth();
         float extend = PRE_NODE_GAP_DND_TARGET_HOVER_AREA_HEIGHT / 2;
-        float padding_x = glm::min(DND_AREA_PADDING, width / 2);
 
-        ImRect hover_rect = ImRect(ImVec2(pos.x, pos.y - extend), ImVec2(pos.x + width, pos.y + extend));
-        ImRect draw_rect = ImRect(ImVec2(pos.x + padding_x, pos.y), ImVec2(pos.x + width - padding_x, pos.y));
+        ImRect hover_rect =
+            ImRect(ImVec2(hover_pos.x, hover_pos.y - extend), ImVec2(hover_pos.x + hover_width, hover_pos.y + extend));
+
+        ImVec2 draw_pos = ImGui::GetCursorScreenPos();
+        float draw_width = ImGui::GetContentRegionAvail().x;
+        float padding_r = glm::min(DND_AREA_PADDING, draw_width);
+
+        ImRect draw_rect = ImRect(draw_pos, ImVec2(draw_pos.x + draw_width - padding_r, draw_pos.y));
 
         show_node_dnd_target_area("##dnd_target_before_node", node, true, hover_rect, draw_rect, true);
     }
