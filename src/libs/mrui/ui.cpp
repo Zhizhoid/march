@@ -641,6 +641,9 @@ struct Viewport {
     void handle_camera_mouse(ImVec2 window_size) {
         ImGuiIO &io = ImGui::GetIO();
 
+        if (!ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows))
+            return;
+
         /* FIXME: should check if action started while hovering over viewport and not anywhere or over overlapping
          * window */
         bool is_zooming = io.MouseWheel != 0.0f;
