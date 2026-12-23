@@ -54,14 +54,11 @@ void handle_project_save_as() {
     EventDataProjectSave evt_data = {
         .path = path,
 
-        .out_status = Status::ERROR,
         .out_error = "Unknown error",
     };
 
-    dispatch_event(EventType::PROJECT_SAVE, &evt_data);
-
     /* TODO: show errors better, especially file related ones */
-    if (evt_data.out_status != Status::OK) {
+    if (dispatch_event(EventType::PROJECT_SAVE, &evt_data) != Status::OK) {
         MR_LOG_ERROR("Failed to save project as: %s", evt_data.out_error.data());
     }
 }
@@ -75,14 +72,11 @@ void handle_project_save() {
     EventDataProjectSave evt_data = {
         .path = "",
 
-        .out_status = Status::ERROR,
         .out_error = "Unknown error",
     };
 
-    dispatch_event(EventType::PROJECT_SAVE, &evt_data);
-
     /* TODO: show errors better, especially file related ones */
-    if (evt_data.out_status != Status::OK) {
+    if (dispatch_event(EventType::PROJECT_SAVE, &evt_data) != Status::OK) {
         MR_LOG_ERROR("Failed to save project: %s", evt_data.out_error.data());
     }
 }
@@ -107,14 +101,11 @@ void handle_project_load() {
     EventDataProjectLoad evt_data = {
         .path = path,
 
-        .out_status = Status::ERROR,
         .out_error = "Unknown error",
     };
 
-    dispatch_event(EventType::PROJECT_LOAD, &evt_data);
-
     /* TODO: show errors better, especially file related ones */
-    if (evt_data.out_status != Status::OK) {
+    if (dispatch_event(EventType::PROJECT_LOAD, &evt_data) != Status::OK) {
         MR_LOG_ERROR("Failed to load project: %s", evt_data.out_error.data());
     }
 }
@@ -127,13 +118,10 @@ void handle_project_new() {
 void handle_project_reload() {
     /* TODO: if project is unsaved, ask for confirmation */
     EventDataProjectReload evt_data = {
-        .out_status = Status::ERROR,
         .out_error = "Unknown error",
     };
 
-    dispatch_event(EventType::PROJECT_RELOAD, &evt_data);
-
-    if (evt_data.out_status != Status::OK) {
+    if (dispatch_event(EventType::PROJECT_RELOAD, &evt_data) != Status::OK) {
         /* TODO: show errors better */
         MR_LOG_ERROR("Failed to load project: %s", evt_data.out_error.data());
     }

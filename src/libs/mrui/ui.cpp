@@ -1,3 +1,4 @@
+#include <mrcommon.hpp>
 #include <mrui.hpp>
 
 #include "ui.hpp"
@@ -54,11 +55,12 @@ static EditorState state;
 static editor_settings::SettingsManager settings_manager;
 static RenderProperties render_properties;
 
-void dispatch_event(EventType type, void *data) {
+Status dispatch_event(EventType type, void *data) {
     if (state.to.event_handler_cb != NULL) {
-        state.to.event_handler_cb(type, data);
+        return state.to.event_handler_cb(type, data);
     } else {
         MR_LOG_ERROR("Event handler is not set!");
+        return Status::ERROR;
     }
 }
 
@@ -168,8 +170,8 @@ struct ObjectTree {
                 .node = node_to_delete,
             };
 
-            dispatch_event(EventType::NODE_DELETE, &evt_data);
-            commit();
+            if (dispatch_event(EventType::NODE_DELETE, &evt_data) == Status::OK)
+                commit();
 
             node_to_delete = obj::NodeRef::null();
         }
@@ -292,10 +294,8 @@ struct ObjectTree {
         };
 
         scheduled_actions.push([evt_data] mutable { //
-            /* TODO: maybe only commit on success */
-            /* TODO: error handling in cases like these needs rethinking, should it only happen in ui_handlers? */
-            dispatch_event(EventType::NODE_REPARENT, &evt_data);
-            commit();
+            if (dispatch_event(EventType::NODE_REPARENT, &evt_data) == Status::OK)
+                commit();
         });
     }
 
@@ -321,10 +321,10 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
         .out_new_node = obj::NodeRef::null(),
     };
 
-    dispatch_event(EventType::NODE_CREATE, &evt_data);
-    commit();
-
-    selected_node = evt_data.out_new_node;
+    if (dispatch_event(EventType::NODE_CREATE, &evt_data) == Status::OK) {
+        commit();
+        selected_node = evt_data.out_new_node;
+    }
 }
 
 static void show_objects_tab() {
@@ -416,11 +416,10 @@ struct Viewport {
             .out_error = "Unknown error",
         };
 
-        dispatch_event(EventType::VIEWPORT_RENDER, &evt_data);
-
+        Status ret = dispatch_event(EventType::VIEWPORT_RENDER, &evt_data);
         RenderTexture2D *viewport_texture = evt_data.out_viewport_texture;
 
-        if (viewport_texture != NULL) {
+        if (ret == Status::OK) {
             /* TODO: maybe fit differently, so that there is no empth space */
             rlImGuiImageRenderTextureFit(viewport_texture, true);
         } else {
@@ -462,6 +461,8 @@ struct Viewport {
         evt_data.node = node;
         evt_data.upd_flags = EventDataNodeUpdate::FLAG_TRANSFORM;
         evt_data.transform = math::UniformTransform(m_local);
+
+        /* assume update always succeeds (only fails if node does not exist) */
         dispatch_event(EventType::NODE_UPDATE, &evt_data);
     }
 
@@ -655,6 +656,7 @@ struct ObjectProperties {
                              prev_shown_node->id);
 
                 EventDataNodeUpdate evt_data = get_upd_event_data(prev_shown_node);
+                /* assume update always succeeds (only fails if node does not exist) */
                 dispatch_event(EventType::NODE_UPDATE, &evt_data);
                 commit();
             }
@@ -728,6 +730,7 @@ struct ObjectProperties {
         if (_changed) {
             /* shown must exist, no need to check */
             EventDataNodeUpdate evt_data = get_upd_event_data(shown_node);
+            /* assume update always succeeds (only fails if node does not exist) */
             dispatch_event(EventType::NODE_UPDATE, &evt_data);
             shown_revision = shown_node->revision;
         }
@@ -925,10 +928,12 @@ static void show_inspector_tab() {
 }
 
 static void handle_undo() {
+    /* don't handle error in any special way */
     dispatch_event(EventType::UB_UNDO, NULL);
 }
 
 static void handle_redo() {
+    /* don't handle error in any special way */
     dispatch_event(EventType::UB_REDO, NULL);
 }
 
@@ -1032,14 +1037,11 @@ static void handle_render_image() {
     EventDataRenderImage evt_data = {
         .path = path,
 
-        .out_status = Status::ERROR,
         .out_error = "Unknown error",
     };
 
-    dispatch_event(EventType::RENDER_IMAGE, &evt_data);
-
     /* TODO: show errors better, especially file related ones */
-    if (evt_data.out_status != Status::OK) {
+    if (dispatch_event(EventType::RENDER_IMAGE, &evt_data) != Status::OK) {
         MR_LOG_ERROR("Failed to render image: %s", evt_data.out_error.data());
     }
 }

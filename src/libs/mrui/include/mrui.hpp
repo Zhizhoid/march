@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <mrlogs.hpp>
 #include <mrobj.hpp>
 #include <mrsettings.hpp>
@@ -29,7 +30,7 @@ struct EditorSettings {
 
 struct EditorState {
     struct {
-        void (*event_handler_cb)(EventType type, void *data);
+        std::function<Status(EventType type, void *data)> event_handler_cb;
     } to;
 
     struct {
@@ -125,28 +126,24 @@ struct EventDataViewportSelectNode {
 struct EventDataProjectSave {
     std::string path; /* empty path - save, non-empty - save as */
 
-    Status out_status;
     std::string out_error;
 };
 
 struct EventDataProjectLoad {
     std::string path;
 
-    Status out_status;
     std::string out_error;
 };
 
 /* EventDataProjectNew is not needed */
 
 struct EventDataProjectReload {
-    Status out_status;
     std::string out_error;
 };
 
 struct EventDataRenderImage {
     std::string path;
 
-    Status out_status;
     std::string out_error;
 };
 

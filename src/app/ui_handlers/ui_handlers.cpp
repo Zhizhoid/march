@@ -69,7 +69,7 @@ static bool is_event_type_logged(ui::EventType type) {
 #undef X
 }
 
-static void handle_node_create(ui::EventDataNodeCreate *data) {
+static Status handle_node_create(ui::EventDataNodeCreate *data) {
     obj::ShapeId default_shape_id;
 
     if (data->node_type == obj::NodeType::OBJECT) {
@@ -77,20 +77,20 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
 
         if (default_shape_id == obj::SHAPE_ID_NULL) {
             MR_LOG_ERROR("Default shape is not set!");
-            return;
+            return Status::ERROR;
         }
     }
 
     if (!data->parent.exists()) {
         MR_LOG_ERROR("Cannot create node: parent (" MR_OBJ_FS_NODE_ID ") does not exist", data->parent.node_id);
-        return;
+        return Status::ERROR;
     }
 
     if (data->prev_child.exists() && data->prev_child.get_parent() != data->parent) {
         MR_LOG_ERROR("Cannot create node: prev_child (" MR_OBJ_FS_NODE_ID
                      ") is not a child of parent (" MR_OBJ_FS_NODE_ID ") does not exist",
                      data->prev_child.node_id, data->parent.node_id);
-        return;
+        return Status::ERROR;
     }
 
     obj::NodeId node_id = obj::create_node(data->node_type, data->node_name);
@@ -114,23 +114,27 @@ static void handle_node_create(ui::EventDataNodeCreate *data) {
                  "node_id = " MR_OBJ_FS_NODE_ID "\n"
                  "type = %s\n",
                  node_id, (data->node_type == obj::NodeType::OBJECT ? "Object" : "Scene"));
+
+    return Status::OK;
 }
 
-static void handle_node_delete(ui::EventDataNodeDelete *data) {
+static Status handle_node_delete(ui::EventDataNodeDelete *data) {
     if (!data->node.exists()) {
         MR_LOG_ERROR("Node to delete does not exist: (node_id = " MR_OBJ_FS_NODE_ID ")", data->node.node_id);
-        return;
+        return Status::ERROR;
     }
 
     obj::delete_node(data->node.node_id);
 
     MR_LOG_DEBUG("Deleted node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node.node_id);
+
+    return Status::OK;
 }
 
-static void handle_node_update(ui::EventDataNodeUpdate *data) {
+static Status handle_node_update(ui::EventDataNodeUpdate *data) {
     if (!data->node.exists()) {
         MR_LOG_ERROR("Node to update does not exist: (node_id = " MR_OBJ_FS_NODE_ID ")", data->node.node_id);
-        return;
+        return Status::ERROR;
     }
 
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_NAME)
@@ -150,38 +154,40 @@ static void handle_node_update(ui::EventDataNodeUpdate *data) {
 
     /* too noisy for DEBUG log level */
     MR_LOG_TRACE("Updated node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node.node_id);
+
+    return Status::OK;
 }
 
-static void handle_node_reparent(ui::EventDataNodeReparent *data) {
+static Status handle_node_reparent(ui::EventDataNodeReparent *data) {
     if (!data->node.exists()) {
         MR_LOG_ERROR("Node to reparent does not exist: (" MR_OBJ_FS_NODE_ID ")", data->node.node_id);
-        return;
+        return Status::ERROR;
     }
 
     if (!data->parent.exists()) {
         MR_LOG_ERROR("Cannot reparent node (" MR_OBJ_FS_NODE_ID "): parent (" MR_OBJ_FS_NODE_ID ") does not exist",
                      data->node.node_id, data->parent.node_id);
-        return;
+        return Status::ERROR;
     }
 
     if (data->prev_child.exists() && data->prev_child.get_parent() != data->parent) {
         MR_LOG_ERROR("Cannot reparent node (" MR_OBJ_FS_NODE_ID "): prev_child (" MR_OBJ_FS_NODE_ID
                      ") is not a child of parent (" MR_OBJ_FS_NODE_ID ") does not exist",
                      data->node.node_id, data->prev_child.node_id, data->parent.node_id);
-        return;
+        return Status::ERROR;
     }
 
     if (data->parent.is_descendant_of_incl(data->node)) {
         MR_LOG_ERROR("Cannot reparent node: " MR_OBJ_FS_NODE_ID " is a descendant of " MR_OBJ_FS_NODE_ID,
                      data->node.node_id, data->parent.node_id);
-        return;
+        return Status::ERROR;
     }
 
     if (data->prev_child == data->node) {
         MR_LOG_ERROR("Cannot reparent node (" MR_OBJ_FS_NODE_ID ") prev_child is the same as node (" MR_OBJ_FS_NODE_ID
                      ")",
                      data->node.node_id, data->node.node_id);
-        return;
+        return Status::ERROR;
     }
 
     data->node.orphan();
@@ -190,13 +196,15 @@ static void handle_node_reparent(ui::EventDataNodeReparent *data) {
     /* no need to bump_revision() */
 
     MR_LOG_DEBUG("Reparanted node (node_id = " MR_OBJ_FS_NODE_ID ")", data->node.node_id);
+
+    return Status::OK;
 }
 
-static void handle_viewport_render(ui::EventDataViewportRender *data) {
+static Status handle_viewport_render(ui::EventDataViewportRender *data) {
     if (renderer->get_status() != render::RendererStatus::OK) {
         data->out_viewport_texture = NULL;
         data->out_error = renderer->get_error();
-        return;
+        return Status::ERROR;
     }
 
     renderer->flush_objects();
@@ -205,37 +213,43 @@ static void handle_viewport_render(ui::EventDataViewportRender *data) {
 
     renderer->render();
     data->out_viewport_texture = &renderer->get_render_texture();
+
+    return Status::OK;
 }
 
 /* depends on rendering data being set during handle_viewport_render */
-static void handle_viewport_select_node(ui::EventDataViewportSelectNode *data) {
+static Status handle_viewport_select_node(ui::EventDataViewportSelectNode *data) {
     data->out_node = renderer->select_node(data->p);
+    return Status::OK;
 }
 
-static void handle_project_save(ui::EventDataProjectSave *data) {
+static Status handle_project_save(ui::EventDataProjectSave *data) {
     if (data->path.empty()) {
-        data->out_status = project::get().save(data->out_error);
+        return project::get().save(data->out_error);
     } else {
-        data->out_status = project::get().save_as(data->path, data->out_error);
+        return project::get().save_as(data->path, data->out_error);
     }
 }
 
-static void handle_project_load(ui::EventDataProjectLoad *data) {
-    data->out_status = project::get().load(data->path, data->out_error);
+static Status handle_project_load(ui::EventDataProjectLoad *data) {
+    Status ret = project::get().load(data->path, data->out_error);
     renderer->reload_shaders();
+    return ret;
 }
 
-static void handle_project_new() {
+static Status handle_project_new() {
     project::get().clear();
     renderer->reload_shaders();
+    return Status::OK;
 }
 
-static void handle_shapes_reload(ui::EventDataProjectReload *data) {
-    data->out_status = project::get().reload(data->out_error);
+static Status handle_shapes_reload(ui::EventDataProjectReload *data) {
+    Status ret = project::get().reload(data->out_error);
     renderer->reload_shaders();
+    return ret;
 }
 
-static void handle_render_image(ui::EventDataRenderImage *data) {
+static Status handle_render_image(ui::EventDataRenderImage *data) {
     const glm::ivec2 &resolution = settings::project::get().resolution;
     /* TODO: add selecting camera settings for rendering */
     RenderTexture texture = LoadRenderTexture(resolution.x, resolution.y);
@@ -246,96 +260,102 @@ static void handle_render_image(ui::EventDataRenderImage *data) {
     UnloadRenderTexture(texture);
 
     ImageFlipVertical(&image);
-    bool ret = ExportImage(image, data->path.c_str());
+    bool ok = ExportImage(image, data->path.c_str());
 
     UnloadImage(image);
 
-    if (ret) {
-        data->out_status = Status::OK;
+    if (ok) {
+        return Status::OK;
     } else {
-        data->out_status = Status::ERROR;
         data->out_error = "Failed to render image";
+        return Status::ERROR;
     }
 }
 
-static void handle_project_settings_update(ui::EventDataProjectSettingsUpdate *data) {
+static Status handle_project_settings_update(ui::EventDataProjectSettingsUpdate *data) {
     settings::project::set(data->settings);
+    return Status::OK;
 }
 
-static void handle_ub_commit() {
+static Status handle_ub_commit() {
     undo::get().commit();
+    return Status::OK;
 }
 
-static void handle_ub_undo() {
-    undo::get().undo();
+static Status handle_ub_undo() {
+    return undo::get().undo();
 }
 
-static void handle_ub_redo() {
-    undo::get().redo();
+static Status handle_ub_redo() {
+    return undo::get().redo();
 }
 
 void init(render::Renderer *_renderer) {
     renderer = _renderer;
 }
 
-void event_handler_cb(ui::EventType type, void *data) {
+Status event_handler_cb(ui::EventType type, void *data) {
     if (is_event_type_logged(type))
         MR_LOG_TRACE("Handling event: %s", event_type_to_str(type));
 
+    Status ret;
+
     switch (type) {
     case ui::EventType::NODE_CREATE:
-        handle_node_create((ui::EventDataNodeCreate *)data);
+        ret = handle_node_create((ui::EventDataNodeCreate *)data);
         goto out;
     case ui::EventType::NODE_DELETE:
-        handle_node_delete((ui::EventDataNodeDelete *)data);
+        ret = handle_node_delete((ui::EventDataNodeDelete *)data);
         goto out;
     case ui::EventType::NODE_UPDATE:
-        handle_node_update((ui::EventDataNodeUpdate *)data);
+        ret = handle_node_update((ui::EventDataNodeUpdate *)data);
         goto out;
     case ui::EventType::NODE_REPARENT:
-        handle_node_reparent((ui::EventDataNodeReparent *)data);
+        ret = handle_node_reparent((ui::EventDataNodeReparent *)data);
         goto out;
     case ui::EventType::VIEWPORT_RENDER:
-        handle_viewport_render((ui::EventDataViewportRender *)data);
+        ret = handle_viewport_render((ui::EventDataViewportRender *)data);
         goto out;
     case ui::EventType::VIEWPORT_SELECT_NODE:
-        handle_viewport_select_node((ui::EventDataViewportSelectNode *)data);
+        ret = handle_viewport_select_node((ui::EventDataViewportSelectNode *)data);
         goto out;
     case ui::EventType::PROJECT_SAVE:
-        handle_project_save((ui::EventDataProjectSave *)data);
+        ret = handle_project_save((ui::EventDataProjectSave *)data);
         goto out;
     case ui::EventType::PROJECT_LOAD:
-        handle_project_load((ui::EventDataProjectLoad *)data);
+        ret = handle_project_load((ui::EventDataProjectLoad *)data);
         goto out;
     case ui::EventType::PROJECT_NEW:
-        handle_project_new();
+        ret = handle_project_new();
         goto out;
     case ui::EventType::PROJECT_RELOAD:
-        handle_shapes_reload((ui::EventDataProjectReload *)data);
+        ret = handle_shapes_reload((ui::EventDataProjectReload *)data);
         goto out;
     case ui::EventType::RENDER_IMAGE:
-        handle_render_image((ui::EventDataRenderImage *)data);
+        ret = handle_render_image((ui::EventDataRenderImage *)data);
         goto out;
     case ui::EventType::PROJECT_SETTINGS_UPDATE:
-        handle_project_settings_update((ui::EventDataProjectSettingsUpdate *)data);
+        ret = handle_project_settings_update((ui::EventDataProjectSettingsUpdate *)data);
         goto out;
     case ui::EventType::UB_COMMIT:
-        handle_ub_commit();
+        ret = handle_ub_commit();
         goto out;
     case ui::EventType::UB_UNDO:
-        handle_ub_undo();
+        ret = handle_ub_undo();
         goto out;
     case ui::EventType::UB_REDO:
-        handle_ub_redo();
+        ret = handle_ub_redo();
         goto out;
     }
 
     MR_LOG_ERROR("Unknown event type: %d", (int)type);
-    return;
+    return Status::ERROR;
 out:
     if (is_event_type_project_dirty(type)) {
         project::get().mark_dirty();
     }
+
+    return ret;
 }
 
 } // namespace mr::ui_handlers

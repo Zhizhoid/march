@@ -9,7 +9,7 @@
 
 namespace mr::ui {
 
-void dispatch_event(EventType type, void *data);
+Status dispatch_event(EventType type, void *data);
 void commit();
 
 namespace helpers {
