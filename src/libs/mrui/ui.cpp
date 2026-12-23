@@ -23,6 +23,7 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -144,12 +145,47 @@ static std::pair<obj::SceneRef, obj::NodeRef> get_target_parent_and_prev_child_b
 /* TODO: add multi-selection */
 obj::NodeRef selected_node = obj::NodeRef::null();
 
+class DNDDrawer {
+  public:
+    static constexpr float DND_TARGET_OUTLINE_THICKNESS = 2.0;
+
+    struct DrawData {
+        ImRect draw_rect;
+        bool is_line;
+    };
+
+    void begin() {
+        draw_vec.clear();
+    }
+
+    void push(const DrawData &data) {
+        draw_vec.push_back(data);
+    }
+
+    void end() {
+        for (const auto &[draw_rect, is_line] : draw_vec) {
+            ImDrawList *draw_list = ImGui::GetWindowDrawList();
+            if (is_line) {
+                draw_list->AddLine(draw_rect.Min, draw_rect.Max, ImGui::GetColorU32(ImGuiCol_DragDropTarget),
+                                   DND_TARGET_OUTLINE_THICKNESS);
+            } else {
+                draw_list->AddRect(draw_rect.Min, draw_rect.Max, ImGui::GetColorU32(ImGuiCol_DragDropTarget), 0, 0,
+                                   DND_TARGET_OUTLINE_THICKNESS);
+            }
+        }
+    }
+
+  private:
+    std::vector<DrawData> draw_vec;
+};
+
+DNDDrawer dnd_drawer;
+
 /* TODO: maybe handle objects with missing shapes */
 struct ObjectTree {
   private:
     static constexpr float NODE_FRAME_PADDING = 3.0;
     static constexpr float PRE_NODE_GAP_DND_TARGET_HOVER_AREA_HEIGHT = 10.0;
-    static constexpr float DND_TARGET_OUTLINE_THICKNESS = 2.0;
     static constexpr float DND_AREA_PADDING = 5.0f;
 
     obj::NodeRef node_to_delete = obj::NodeRef::null();
@@ -302,7 +338,7 @@ struct ObjectTree {
     }
 
     void show_node_dnd_target_area(const char *label, obj::NodeRef node, bool drop_before, ImRect hover_rect,
-                                   ImRect draw_rect, bool line = false) {
+                                   ImRect draw_rect, bool is_line = false) {
         /* WARNING: imgui_internal.h API! */
         if (ImGui::BeginDragDropTargetCustom(hover_rect, ImGui::GetID(label))) {
             ImGuiDragDropFlags flags =
@@ -314,14 +350,7 @@ struct ObjectTree {
                     obj::NodeRef dropped_node(*(obj::NodeId *)payload->Data);
                     handle_node_dnd(dropped_node, node, drop_before);
                 } else if (payload->IsPreview()) {
-                    ImDrawList *draw_list = ImGui::GetWindowDrawList();
-                    if (line) {
-                        draw_list->AddLine(draw_rect.Min, draw_rect.Max, ImGui::GetColorU32(ImGuiCol_DragDropTarget),
-                                           DND_TARGET_OUTLINE_THICKNESS);
-                    } else {
-                        draw_list->AddRect(draw_rect.Min, draw_rect.Max, ImGui::GetColorU32(ImGuiCol_DragDropTarget), 0,
-                                           0, DND_TARGET_OUTLINE_THICKNESS);
-                    }
+                    dnd_drawer.push({draw_rect, is_line});
                 }
             }
             ImGui::EndDragDropTarget();
@@ -402,6 +431,8 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
 }
 
 static void show_objects_tab() {
+    dnd_drawer.begin();
+
     /* TODO: show icons instead of labels and show action names in via ImGui::SetItemTooltip */
     /* TODO: add padding, center buttons, other style fixes */
     if (ImGui::BeginChild("object_actions", ImVec2(0, 25))) {
@@ -427,6 +458,8 @@ static void show_objects_tab() {
         object_tree.show();
     }
     ImGui::EndChild();
+
+    dnd_drawer.end();
 }
 
 /* TODO: add toggling orthgonal/perspective */
