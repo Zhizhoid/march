@@ -1,4 +1,3 @@
-#include <mrcommon.hpp>
 #include <mrui.hpp>
 
 #include "ui.hpp"
@@ -9,8 +8,10 @@
 #include <cstdint>
 #include <functional>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <imgui_stdlib.h>
 #include <limits>
+#include <mrcommon.hpp>
 #include <mrlogs.hpp>
 #include <mrmath.hpp>
 #include <mrobj.hpp>
@@ -19,6 +20,7 @@
 #include <queue>
 #include <rlImGui.h>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 
@@ -143,14 +145,23 @@ static std::pair<obj::SceneRef, obj::NodeRef> get_target_parent_and_prev_child_b
 obj::NodeRef selected_node = obj::NodeRef::null();
 
 /* TODO: maybe handle objects with missing shapes */
-/* TODO: allow dropping DND in between nodes (or at least as the first child) */
 struct ObjectTree {
   private:
+    static constexpr float NODE_FRAME_PADDING = 3.0;
+    static constexpr float PRE_NODE_GAP_DND_TARGET_HOVER_AREA_HEIGHT = 10.0;
+    static constexpr float DND_TARGET_OUTLINE_THICKNESS = 2.0;
+    static constexpr float DND_AREA_PADDING = 5.0f;
+
     obj::NodeRef node_to_delete = obj::NodeRef::null();
 
   public:
     void show() {
+        ImGuiStyle &style = ImGui::GetStyle();
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, 0.0f));
+
         show_scene_children(obj::SceneRef(obj::get_root_node_id()));
+
+        ImGui::PopStyleVar();
 
         /* clicked outside of any node */
         if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
@@ -159,7 +170,7 @@ struct ObjectTree {
 
         ImVec2 empty_space_after_size = ImGui::GetContentRegionAvail();
         empty_space_after_size.y = glm::max(empty_space_after_size.y, 60.0f);
-        show_empty_space("##empty_space_after", empty_space_after_size);
+        show_empty_space_after(empty_space_after_size);
 
         if (node_to_delete.exists()) {
             if (selected_node == node_to_delete) {
@@ -184,16 +195,22 @@ struct ObjectTree {
     }
 
   private:
-    void show_empty_space(const char *label, ImVec2 size) {
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(5, 5));
+    void show_empty_space_after(ImVec2 size) {
+        /* draw child window so that it affects scroll if there are a lot of nodes */
+        if (ImGui::BeginChild("##empty_space_after", size, 0, ImGuiWindowFlags_NoBackground)) {
+            ImVec2 pos = ImGui::GetCursorScreenPos();
+            ImVec2 avail = ImGui::GetContentRegionAvail();
 
-        if (ImGui::BeginChild(label, size, ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoBackground)) {
-            ImGui::InvisibleButton("##dnd_target", ImGui::GetContentRegionAvail());
-            show_node_dnd_target(obj::NodeRef::null());
+            /* left, right, down (not up) */
+            float padding_lrd = glm::min(DND_AREA_PADDING, glm::min(avail.x, avail.y) / 2);
+
+            ImRect hover_rect = ImRect(pos, ImVec2(pos.x + avail.x, pos.y + avail.y));
+            ImRect draw_rect = ImRect(ImVec2(pos.x + padding_lrd, pos.y),
+                                      ImVec2(pos.x + avail.x - padding_lrd, pos.y + avail.y - padding_lrd));
+
+            show_node_dnd_target_area("##dnd_target_empty_space", obj::NodeRef::null(), false, hover_rect, draw_rect);
         }
         ImGui::EndChild();
-
-        ImGui::PopStyleVar();
     }
 
     void show_scene_children(obj::SceneRef scene) {
@@ -206,7 +223,7 @@ struct ObjectTree {
     void show_node(obj::NodeRef node) {
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow |
                                    ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanFullWidth |
-                                   ImGuiTreeNodeFlags_DrawLinesToNodes;
+                                   ImGuiTreeNodeFlags_DrawLinesToNodes | ImGuiTreeNodeFlags_FramePadding;
 
         if (node == selected_node) {
             flags |= ImGuiTreeNodeFlags_Selected;
@@ -218,17 +235,23 @@ struct ObjectTree {
 
         helpers::PushID_u32(obj::get_gen(node->id));
 
+        show_pre_node_dnd_target_area(node);
+
+        ImGuiStyle &style = ImGui::GetStyle();
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, NODE_FRAME_PADDING));
+
         bool is_open_scene =
             ImGui::TreeNodeEx("##node", flags, "%s", node->name.c_str()) && node->type == obj::NodeType::SCENE;
 
-        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
+        ImGui::PopStyleVar();
+
+        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoHoldToOpenOthers)) {
             ImGui::SetDragDropPayload(DND_OBJ_TREE_NODE, &node->id, sizeof(obj::NodeId));
             ImGui::EndDragDropSource();
         }
 
-        show_node_dnd_target(node);
+        show_in_node_dnd_target_area(node);
 
-        /* TODO: style buttons */
         if (ImGui::BeginPopupContextItem()) {
             if (ImGui::MenuItem("Delete")) {
                 /* cannot delete right away to not mess with tree while traversing it */
@@ -254,27 +277,81 @@ struct ObjectTree {
         helpers::PopID_u32();
     }
 
-    void show_node_dnd_target(obj::NodeRef node) {
-        if (ImGui::BeginDragDropTarget()) {
-            if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload(DND_OBJ_TREE_NODE)) {
-                assert(payload->DataSize == sizeof(obj::NodeId));
-                obj::NodeRef dropped_node(*(obj::NodeId *)payload->Data);
-                handle_node_dnd(dropped_node, node);
+    void show_in_node_dnd_target_area(obj::NodeRef node) {
+        ImVec2 pos = ImGui::GetItemRectMin();
+        ImVec2 size = ImGui::GetItemRectSize();
+
+        float padding_x = glm::min(DND_AREA_PADDING, size.x);
+
+        ImRect hover_rect = ImRect(pos, ImVec2(pos.x + size.x, pos.y + size.y));
+        ImRect draw_rect = ImRect(ImVec2(pos.x + padding_x, pos.y), ImVec2(pos.x + size.x - padding_x, pos.y + size.y));
+
+        show_node_dnd_target_area("##dnd_target_node", node, false, hover_rect, draw_rect, false);
+    }
+
+    void show_pre_node_dnd_target_area(obj::NodeRef node) {
+        ImVec2 pos = ImVec2(ImGui::GetWindowPos().x, ImGui::GetCursorScreenPos().y);
+        float width = ImGui::GetWindowWidth();
+        float extend = PRE_NODE_GAP_DND_TARGET_HOVER_AREA_HEIGHT / 2;
+        float padding_x = glm::min(DND_AREA_PADDING, width / 2);
+
+        ImRect hover_rect = ImRect(ImVec2(pos.x, pos.y - extend), ImVec2(pos.x + width, pos.y + extend));
+        ImRect draw_rect = ImRect(ImVec2(pos.x + padding_x, pos.y), ImVec2(pos.x + width - padding_x, pos.y));
+
+        show_node_dnd_target_area("##dnd_target_before_node", node, true, hover_rect, draw_rect, true);
+    }
+
+    void show_node_dnd_target_area(const char *label, obj::NodeRef node, bool drop_before, ImRect hover_rect,
+                                   ImRect draw_rect, bool line = false) {
+        /* WARNING: imgui_internal.h API! */
+        if (ImGui::BeginDragDropTargetCustom(hover_rect, ImGui::GetID(label))) {
+            ImGuiDragDropFlags flags =
+                ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect;
+            const ImGuiPayload *payload;
+            if ((payload = ImGui::AcceptDragDropPayload(DND_OBJ_TREE_NODE, flags)) != NULL) {
+                if (payload->IsDelivery()) {
+                    assert(payload->DataSize == sizeof(obj::NodeId));
+                    obj::NodeRef dropped_node(*(obj::NodeId *)payload->Data);
+                    handle_node_dnd(dropped_node, node, drop_before);
+                } else if (payload->IsPreview()) {
+                    ImDrawList *draw_list = ImGui::GetWindowDrawList();
+                    if (line) {
+                        draw_list->AddLine(draw_rect.Min, draw_rect.Max, ImGui::GetColorU32(ImGuiCol_DragDropTarget),
+                                           DND_TARGET_OUTLINE_THICKNESS);
+                    } else {
+                        draw_list->AddRect(draw_rect.Min, draw_rect.Max, ImGui::GetColorU32(ImGuiCol_DragDropTarget), 0,
+                                           0, DND_TARGET_OUTLINE_THICKNESS);
+                    }
+                }
             }
             ImGui::EndDragDropTarget();
         }
     }
 
-    void handle_node_dnd(obj::NodeRef dropped_node, obj::NodeRef target_node) {
+    void handle_node_dnd(obj::NodeRef dropped_node, obj::NodeRef target_node, bool drop_before) {
         if (!dropped_node.exists()) {
             MR_LOG_DEBUG("Dropped node (" MR_OBJ_FS_NODE_ID ") (to " MR_OBJ_FS_NODE_ID ") no longer exists",
                          dropped_node.node_id, target_node.node_id);
             return;
         }
 
-        MR_LOG_DEBUG("Dropped node " MR_OBJ_FS_NODE_ID " to " MR_OBJ_FS_NODE_ID, dropped_node->id, target_node.node_id);
+        MR_LOG_DEBUG("Dropped node " MR_OBJ_FS_NODE_ID " to " MR_OBJ_FS_NODE_ID " (drop_before=%d)", dropped_node->id,
+                     target_node.node_id, (int)drop_before);
 
-        auto [parent, prev_child] = get_target_parent_and_prev_child_by_selected_node(target_node);
+        obj::SceneRef parent;
+        obj::NodeRef prev_child;
+        if (drop_before) {
+            if (!target_node.exists()) {
+                MR_LOG_ERROR("DND target node (" MR_OBJ_FS_NODE_ID ") does not exist when drop_before=1",
+                             target_node.node_id);
+                return;
+            }
+
+            parent = target_node.get_parent();
+            prev_child = target_node.get_prev_child();
+        } else {
+            std::tie(parent, prev_child) = get_target_parent_and_prev_child_by_selected_node(target_node);
+        }
 
         if (parent.is_descendant_of_incl(dropped_node)) {
             MR_LOG_DEBUG("Cannot reparent node: " MR_OBJ_FS_NODE_ID " is a descendant of " MR_OBJ_FS_NODE_ID,
@@ -299,9 +376,6 @@ struct ObjectTree {
         });
     }
 
-    /* FIXME: currently deletes are delayed by one frame, maybe could be fixed by first traversing the tree to check for
-     * deleted objects and only then drawing them (for delete shortcut just handle it before drawing and delete right
-     * away) */
     void schedule_node_delete(obj::NodeRef node) {
         node_to_delete = node;
     }
