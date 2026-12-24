@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <limits>
+#include <map>
 #include <mrcommon.hpp>
 #include <mrmath.hpp>
 #include <string>
@@ -47,7 +48,7 @@ struct Shape {
 class ShapeRegistry {
   public:
     using MapIdShape = std::unordered_map<ShapeId, Shape *>;
-    using MapKeyShape = std::unordered_map<std::string, Shape *>;
+    using MapKeyShape = std::map<std::string, Shape *>;
 
     void init();
     void deinit();
@@ -58,7 +59,8 @@ class ShapeRegistry {
     bool is_shape_id_valid(ShapeId shape_id);
     void set_default_shape(ShapeId shape_id);
     ShapeId get_default_shape();
-    const MapIdShape &get_shapes();
+    const MapIdShape &get_shapes();                      /* unordered */
+    const MapKeyShape &get_map_key_shape();              /* ordered by key */
     Shape *try_get_shape_by_key(const std::string &key); /* NULL if not found */
 
   private:

@@ -84,6 +84,10 @@ const ShapeRegistry::MapIdShape &ShapeRegistry::get_shapes() {
     return map_id_shape;
 }
 
+const ShapeRegistry::MapKeyShape &ShapeRegistry::get_map_key_shape() {
+    return map_key_shape;
+}
+
 Shape *ShapeRegistry::try_get_shape_by_key(const std::string &key) {
     if (!map_key_shape.contains(key))
         return NULL;

@@ -22,6 +22,15 @@ static std::array builtin_shapes = {
                 "}\n",
         .attr0_default = glm::vec4(1, 1, 1, 0),
     },
+    /* builtin_sphere */
+    obj::ShapeData{
+        .key = "builtin_sphere",
+        .visible_name = "Sphere",
+        .code = "float builtin_sphere(vec3 p, vec4 attr0) {\n"
+                "    return length(p) - attr0.x;\n"
+                "}\n",
+        .attr0_default = glm::vec4(1, 0, 0, 0),
+    },
 };
 
 void register_builtin_shapes() {

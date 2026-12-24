@@ -973,7 +973,8 @@ struct ObjectProperties {
 
         ImGui::Text("Shape:");
         if (ImGui::BeginCombo("##shape_id", reg.get_shape(node_shape_id).data.visible_name.c_str())) {
-            const auto &shapes = reg.get_shapes();
+            /* get shapes ordered by key for consistent ordering in ui */
+            const auto &shapes = reg.get_map_key_shape();
 
             for (const auto &[_, shape] : shapes) {
                 static_assert(std::is_same_v<obj::ShapeId, uint32_t>, "ShapeId must be uint32_t!");
@@ -981,11 +982,17 @@ struct ObjectProperties {
 
                 const bool is_selected = shape->id == node_shape_id;
 
-                if (ImGui::Selectable(shape->data.visible_name.c_str(), is_selected) && !is_selected) {
+                std::string shown_name = shape->data.visible_name;
+                if (shape->id == reg.get_default_shape())
+                    shown_name += " (default)";
+
+                if (ImGui::Selectable(shown_name.c_str(), is_selected) && !is_selected) {
                     node_shape_id = shape->id;
                     node_attr0 = shape->data.attr0_default;
                     upd_strong();
                 }
+
+                ImGui::SetItemTooltip("%s", shape->data.key.c_str());
 
                 if (is_selected)
                     ImGui::SetItemDefaultFocus();
