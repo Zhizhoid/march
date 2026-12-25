@@ -1,14 +1,14 @@
 #pragma once
 
-#include <cinttypes>
 #include <cstdint>
 #include <glm/glm.hpp>
+#include <mrcommon.hpp>
 
 namespace mr::settings::project {
 
 using Gen = uint64_t;
 
-#define MR_SETTINGS_FS_GEN "%" PRIu64
+#define MR_SETTINGS_FS_GEN MR_FS_U64
 
 struct ProjectSettings {
     glm::ivec2 resolution;

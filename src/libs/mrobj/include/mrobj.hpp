@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cinttypes>
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <limits>
@@ -26,7 +25,7 @@ namespace mr::obj {
 using ShapeId = uint32_t;
 inline constexpr ShapeId SHAPE_ID_NULL = std::numeric_limits<ShapeId>::max();
 
-#define MR_OBJ_FS_SHAPE_ID "%" PRIu32
+#define MR_OBJ_FS_SHAPE_ID MR_FS_U32
 
 struct ShapeData {
     std::string key; /* also defines GLSL entry point name */
@@ -87,12 +86,12 @@ inline constexpr NodeId NODE_ID_NULL = std::numeric_limits<NodeId>::max();
 inline constexpr uint64_t NODE_ID_MASK_POOL_IDX = UINT64_C(0x00000000FFFFFFFF);
 inline constexpr uint32_t POOL_IDX_NULL = std::numeric_limits<uint32_t>::max();
 
-#define MR_OBJ_FS_NODE_ID "0x%" PRIx64
+#define MR_OBJ_FS_NODE_ID MR_FS_X64
 
 using NodeRevision = uint64_t;
 inline constexpr NodeRevision NODE_REVISION_INVALID = 0;
 
-#define MR_OBJ_FS_NODE_REVISION "%" PRIu64
+#define MR_OBJ_FS_NODE_REVISION MR_FS_U64
 
 /* WARNING: SERIALIZED! */
 enum class NodeType {
