@@ -96,10 +96,10 @@ bool check_level(Level level) {
 }
 
 /* does not check is_init or level, only uses level for prefix generation */
-static std::string vlog_str(Level level, const char *format_str, va_list args) {
+static std::string vlog_str(Level level, const char *fmt, va_list args) {
     // FIXME: really not optimized...
     std::string prefix = level_to_str(level) + ": "s;
-    std::string fmt_final = prefix + format_str;
+    std::string fmt_final = prefix + fmt;
 
     va_list args2;
     va_copy(args2, args);
@@ -125,21 +125,21 @@ static std::string vlog_str(Level level, const char *format_str, va_list args) {
     return formatted;
 }
 
-void vlog(Level level, const char *format_str, va_list args) {
+void vlog(Level level, const char *fmt, va_list args) {
     if (!is_init)
         return;
 
     if (!check_level(level))
         return;
 
-    push_str(vlog_str(level, format_str, args));
+    push_str(vlog_str(level, fmt, args));
 }
 
-void log(Level level, const char *format_str, ...) {
+void log(Level level, const char *fmt, ...) {
     va_list args;
 
-    va_start(args, format_str);
-    vlog(level, format_str, args);
+    va_start(args, fmt);
+    vlog(level, fmt, args);
     va_end(args);
 }
 
@@ -155,21 +155,21 @@ static void flush() {
     std::cout.flush();
 }
 
-static void vlog_direct(Level level, const char *format_str, va_list args) {
+static void vlog_direct(Level level, const char *fmt, va_list args) {
     if (!is_init)
         return;
 
     if (!check_level(level))
         return;
 
-    write_str(vlog_str(level, format_str, args));
+    write_str(vlog_str(level, fmt, args));
 }
 
-[[gnu::format(printf, 2, 3)]] static void log_direct(Level level, const char *format_str, ...) {
+[[gnu::format(printf, 2, 3)]] static void log_direct(Level level, const char *fmt, ...) {
     va_list args;
 
-    va_start(args, format_str);
-    vlog_direct(level, format_str, args);
+    va_start(args, fmt);
+    vlog_direct(level, fmt, args);
     va_end(args);
 }
 

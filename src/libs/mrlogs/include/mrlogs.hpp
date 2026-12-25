@@ -17,8 +17,8 @@ void init();
 void deinit();
 
 bool check_level(Level level);
-void vlog(Level level, const char *format_str, va_list argv);
-[[gnu::format(printf, 2, 3)]] void log(Level level, const char *formatStr, ...);
+void vlog(Level level, const char *fmt, va_list argv);
+[[gnu::format(printf, 2, 3)]] void log(Level level, const char *fmt, ...);
 void set_level_threshold(Level level);
 
 void dump(Level level, const char *header, const glm::vec2 &v);
@@ -27,11 +27,11 @@ void dump(Level level, const char *header, const glm::mat4 &m);
 
 } // namespace mr::logs
 
-#define MR_LOG_TRACE(format_str, ...) mr::logs::log(mr::logs::Level::TRACE, format_str __VA_OPT__(, ) __VA_ARGS__)
-#define MR_LOG_DEBUG(format_str, ...) mr::logs::log(mr::logs::Level::DEBUG, format_str __VA_OPT__(, ) __VA_ARGS__)
-#define MR_LOG_INFO(format_str, ...) mr::logs::log(mr::logs::Level::INFO, format_str __VA_OPT__(, ) __VA_ARGS__)
-#define MR_LOG_WARNING(format_str, ...) mr::logs::log(mr::logs::Level::WARNING, format_str __VA_OPT__(, ) __VA_ARGS__)
-#define MR_LOG_ERROR(format_str, ...) mr::logs::log(mr::logs::Level::ERROR, format_str __VA_OPT__(, ) __VA_ARGS__)
+#define MR_LOG_TRACE(fmt, ...) mr::logs::log(mr::logs::Level::TRACE, fmt __VA_OPT__(, ) __VA_ARGS__)
+#define MR_LOG_DEBUG(fmt, ...) mr::logs::log(mr::logs::Level::DEBUG, fmt __VA_OPT__(, ) __VA_ARGS__)
+#define MR_LOG_INFO(fmt, ...) mr::logs::log(mr::logs::Level::INFO, fmt __VA_OPT__(, ) __VA_ARGS__)
+#define MR_LOG_WARNING(fmt, ...) mr::logs::log(mr::logs::Level::WARNING, fmt __VA_OPT__(, ) __VA_ARGS__)
+#define MR_LOG_ERROR(fmt, ...) mr::logs::log(mr::logs::Level::ERROR, fmt __VA_OPT__(, ) __VA_ARGS__)
 
 #define MR_LOG_DUMP_TRACE(header, x) mr::logs::dump(mr::logs::Level::TRACE, header, x)
 #define MR_LOG_DUMP_DEBUG(header, x) mr::logs::dump(mr::logs::Level::DEBUG, header, x)

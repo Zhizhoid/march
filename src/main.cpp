@@ -58,9 +58,9 @@ static void raylib_trace_log_func(int msgType, const char *text, va_list args) {
         break;
     }
 
-    std::string format_str = std::string("[raylib] [") + tag + "] " + text;
+    std::string fmt = std::string("[raylib] [") + tag + "] " + text;
 
-    logs::vlog(level, format_str.c_str(), args);
+    logs::vlog(level, fmt.c_str(), args);
 }
 
 static bool target_fps_settings_changed = true;
