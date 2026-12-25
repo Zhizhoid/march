@@ -547,6 +547,11 @@ struct Viewport {
     }
 
     void show_guizmos_and_handle_viewport_interaction() {
+        /* don't draw guizmos or handle viewport interaction if a modal popup is open */
+        /* WARNING: imgui_internal.h API! */
+        if (ImGui::GetTopMostPopupModal() != NULL)
+            return;
+
         ImVec2 window_pos = ImGui::GetWindowPos();
         ImVec2 window_size = ImGui::GetWindowSize();
 
@@ -1245,6 +1250,9 @@ static void show_main() {
     ImGui::PopStyleVar();
 
     if (ret) {
+        /* show modals before evetything else is shown */
+        popup::show_messages();
+
         if (ImGui::BeginMenuBar()) {
             show_menu_bar();
             ImGui::EndMenuBar();
@@ -1252,7 +1260,6 @@ static void show_main() {
 
         show_main_layout();
         settings_manager.show();
-        popup::show_messages();
     }
 
     ImGui::End();
