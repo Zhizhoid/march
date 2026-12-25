@@ -8,7 +8,6 @@
 #include <mrrender.hpp>
 #include <mrui.hpp>
 
-
 #include <cassert>
 #include <raylib.h>
 #include <rlgl.h>

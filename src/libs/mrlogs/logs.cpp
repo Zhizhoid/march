@@ -1,5 +1,7 @@
 #include <mrlogs.hpp>
 
+#include "logs.hpp"
+
 #include <cassert>
 #include <cstdarg>
 #include <cstdio>
@@ -27,6 +29,10 @@ static std::mutex out_q_mutex;
 static void worker_func(std::stop_token stoken);
 
 void init() {
+#ifdef _WIN32
+    init_windows();
+#endif
+
     level_threshold = DEFAULT_LOG_LEVEL;
     is_init = true;
 
