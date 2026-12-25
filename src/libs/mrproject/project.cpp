@@ -5,6 +5,7 @@
 #include <format>
 #include <fstream>
 #include <mrcommon.hpp>
+#include <mrfs.hpp>
 #include <mrlogs.hpp>
 #include <mrmath.hpp>
 #include <mrobj.hpp>
@@ -282,7 +283,7 @@ Status Project::save(std::string &error) {
 }
 
 Status Project::save_as(std::filesystem::path path, std::string &error) {
-    std::string path_str = std::filesystem::absolute(path).string();
+    std::string path_str = fs::to_utf8(std::filesystem::absolute(path));
 
     MR_LOG_DEBUG("Saving project:\n"
                  "- path: %s \n",
@@ -316,7 +317,7 @@ Status Project::save_as(std::filesystem::path path, std::string &error) {
 }
 
 Status Project::load(std::filesystem::path path, std::string &error) {
-    std::string path_str = std::filesystem::absolute(path).string();
+    std::string path_str = fs::to_utf8(std::filesystem::absolute(path));
 
     MR_LOG_DEBUG("Loading project:\n"
                  "- path: %s \n",
@@ -400,7 +401,7 @@ static Status deserialize_shape_manifest(ShapeManifest &out, const json &j, std:
 
 static Status load_shape(Project &proj, const std::filesystem::path &shape_dir_path, std::string &error) {
     std::filesystem::path shape_manifest_path = shape_dir_path / "shape.json";
-    std::string shape_manifest_path_str = std::filesystem::absolute(shape_manifest_path).string();
+    std::string shape_manifest_path_str = fs::to_utf8(std::filesystem::absolute(shape_manifest_path));
 
     std::ifstream fin;
 
@@ -432,7 +433,7 @@ static Status load_shape(Project &proj, const std::filesystem::path &shape_dir_p
     shape_data.attr0_default = shape_manifest.attr0_default;
 
     std::filesystem::path shape_code_path = shape_dir_path / shape_manifest.path;
-    std::string shape_code_path_str = std::filesystem::absolute(shape_code_path).string();
+    std::string shape_code_path_str = fs::to_utf8(std::filesystem::absolute(shape_code_path));
     fin.open(shape_code_path);
 
     if (!fin) {
@@ -478,7 +479,7 @@ Status Project::reload_local_shapes(std::string &error) {
 
     std::filesystem::path project_dir_path = project_path.parent_path();
     std::filesystem::path shapes_dir_path = project_dir_path / "shapes";
-    std::string shapes_dir_path_str = std::filesystem::absolute(shapes_dir_path).string();
+    std::string shapes_dir_path_str = fs::to_utf8(std::filesystem::absolute(shapes_dir_path));
 
     if (!std::filesystem::exists(shapes_dir_path)) {
         MR_LOG_DEBUG("Project-local \"shapes\" directory does not exist, skipping loading project-local shapes:\n"

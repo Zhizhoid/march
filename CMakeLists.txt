@@ -40,6 +40,7 @@ add_subdirectory(src/libs/mrshpp)
 add_subdirectory(src/libs/mrproject)
 add_subdirectory(src/libs/mrsettings)
 add_subdirectory(src/libs/mrundo)
+add_subdirectory(src/libs/mrfs)
 
 set(MARCH_LIBS
     project_options
@@ -57,6 +58,7 @@ set(MARCH_LIBS
     mrproject
     mrsettings
     mrundo
+    mrfs
 
     # External dependencies
     raylib

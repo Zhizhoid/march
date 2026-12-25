@@ -2,9 +2,9 @@
 
 #include <bit>
 #include <cstddef>
-#include <filesystem>
 #include <glm/glm.hpp>
 #include <mrcommon.hpp>
+#include <mrfs.hpp>
 #include <mrlogs.hpp>
 #include <mrobj.hpp>
 #include <mrprot.hpp>
@@ -18,6 +18,7 @@
 
 namespace mr::render {
 
+/* TODO: embed shaders into the binary */
 static constexpr std::array includes{
     std::pair{"common.h.glsl", "res/shaders/common.h.glsl"},
     std::pair{"assert.h.glsl", "res/shaders/assert.h.glsl"},
@@ -28,15 +29,6 @@ static constexpr std::array includes{
     std::pair{"camera.c.glsl", "res/shaders/camera.c.glsl"},
     std::pair{"camera.h.glsl", "res/shaders/camera.h.glsl"},
 };
-
-/* TODO: embed shaders into the binary */
-/* resolves a resource path relative to the executable location to an UTF-8 encoded absolute path */
-static std::string resolve_resource_path(std::string_view resource_path) {
-    static thread_local std::filesystem::path exec_path = GetApplicationDirectory();
-
-    auto abs_path_u8 = (exec_path / resource_path).u8string();
-    return std::string(reinterpret_cast<const char *>(abs_path_u8.data()));
-}
 
 /* FIXME: placeholder, unneeded when uniform handling is cleaned up */
 static void set_raw_shader_uniform(unsigned int shader, int locIndex, const void *value, int uniformType) {
@@ -65,7 +57,7 @@ static Status get_shader_code(std::string &shader_code, std::string_view shader_
     shpp::IncludeMap im;
 
     for (const auto &[include_key, include_rpath] : includes) {
-        char *text = LoadFileText(resolve_resource_path(include_rpath).c_str());
+        char *text = LoadFileText(fs::to_utf8(fs::resolve_app_local_path(include_rpath)).c_str());
 
         if (text == NULL) {
             MR_LOG_ERROR("Failed to load include file: %s", include_rpath);
@@ -80,7 +72,7 @@ static Status get_shader_code(std::string &shader_code, std::string_view shader_
     prot::generate_code_dispatch_sdf_c_glsl(code_dispatch_sdf_c_glsl);
     im.add_sv("dispatch_sdf.c.glsl", code_dispatch_sdf_c_glsl);
 
-    char *initial_code = LoadFileText(resolve_resource_path(shader_rpath).c_str());
+    char *initial_code = LoadFileText(fs::to_utf8(fs::resolve_app_local_path(shader_rpath)).c_str());
 
     if (initial_code != NULL) {
         if (Status::ERROR == shpp::preprocess_str(shader_code, initial_code, im, shader_key, error))

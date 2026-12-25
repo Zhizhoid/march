@@ -1,11 +1,13 @@
 #include <mrcommon.hpp>
 #include <mrdiag.hpp>
+#include <mrfs.hpp>
 #include <mrlogs.hpp>
 #include <mrmath.hpp>
 #include <mrobj.hpp>
 #include <mrproject.hpp>
 #include <mrrender.hpp>
 #include <mrui.hpp>
+
 
 #include <cassert>
 #include <raylib.h>
@@ -143,7 +145,7 @@ static void update_window_title() {
     std::string project_filename;
 
     if (project.has_location) {
-        project_filename = project.project_path.filename().string();
+        project_filename = fs::to_utf8(project.project_path.filename());
     } else {
         project_filename = "(Unsaved)";
     }
