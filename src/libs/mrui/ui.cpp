@@ -565,7 +565,6 @@ struct Viewport {
         }
 
         /* TODO: maybe not allow selecting if currently moving camera? */
-        /* TODO: maybe make it so that this is executed BEFORE rendering (so gpu could run them in parallel) */
         if (!ImGuizmo::IsViewManipulateHovered() && !ImGuizmo::IsUsingAny())
             handle_mouse_node_selection();
 
@@ -1181,7 +1180,6 @@ static void handle_render_image() {
     }
 }
 
-/* TODO: add fullscreen toggle */
 static void show_menu_bar() {
     if (ImGui::BeginMenu("File")) {
         if (ImGui::MenuItem("New project"))
@@ -1228,11 +1226,9 @@ static void show_menu_bar() {
     /* TODO: FPS counter and other performance info */
 }
 
-/* TODO: maybe make sections like object_list and object_properties dockable? */
 static void show_main() {
     const ImGuiViewport *viewport = ImGui::GetMainViewport();
 
-    /* TODO: change style to make window backgrounds opaque */
     ImGuiWindowFlags flags =                    //
         ImGuiWindowFlags_NoSavedSettings |      //
         ImGuiWindowFlags_NoDecoration |         //
@@ -1250,9 +1246,6 @@ static void show_main() {
     ImGui::PopStyleVar();
 
     if (ret) {
-        /* show modals before evetything else is shown */
-        popup::show_messages();
-
         if (ImGui::BeginMenuBar()) {
             show_menu_bar();
             ImGui::EndMenuBar();
@@ -1260,6 +1253,8 @@ static void show_main() {
 
         show_main_layout();
         settings_manager.show();
+
+        popup::show_messages();
     }
 
     ImGui::End();
