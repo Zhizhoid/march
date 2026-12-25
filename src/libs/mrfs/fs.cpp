@@ -7,10 +7,11 @@
 
 namespace mr::fs {
 
-std::filesystem::path resolve_app_local_path(std::string_view app_local_path) {
+/* rpath - path relative to executable location */
+std::filesystem::path resolve_rpath(std::string_view rpath) {
     static thread_local std::filesystem::path exec_path = GetApplicationDirectory();
 
-    return exec_path / app_local_path;
+    return exec_path / rpath;
 }
 
 std::string to_utf8(std::filesystem::path path) {

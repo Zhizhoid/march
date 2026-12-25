@@ -2,7 +2,9 @@
 
 #include "logs.hpp"
 
+#include <atomic>
 #include <cassert>
+#include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -19,12 +21,13 @@ namespace mr::logs {
 
 static constexpr Level DEFAULT_LOG_LEVEL = Level::INFO;
 
-static Level level_threshold;
+static bool accepting_logs = false;
+static std::atomic<Level> level_threshold;
 
-static bool is_init = false;
+static std::mutex mux;
 static std::jthread worker_thread;
 static std::vector<std::string> out_q;
-static std::mutex out_q_mutex;
+static std::condition_variable cv;
 
 static void worker_func(std::stop_token stoken);
 
@@ -33,20 +36,39 @@ void init() {
     init_windows();
 #endif
 
-    level_threshold = DEFAULT_LOG_LEVEL;
-    is_init = true;
+    logfile::init();
 
+    level_threshold = DEFAULT_LOG_LEVEL;
     worker_thread = std::jthread(worker_func);
+
+    {
+        std::lock_guard lock(mux);
+        accepting_logs = true;
+    }
 }
 
 void deinit() {
-    worker_thread = {};
-    is_init = false;
+    {
+        std::lock_guard lock(mux);
+        accepting_logs = false;
+        worker_thread.request_stop();
+    }
+    cv.notify_all();
+    worker_thread.join();
+
+    logfile::deinit();
 }
 
 static void push_str(std::string &&str) {
-    std::lock_guard lock(out_q_mutex);
-    out_q.push_back(str);
+    {
+        std::lock_guard lock(mux);
+
+        if (!accepting_logs)
+            return;
+
+        out_q.push_back(std::move(str));
+    }
+    cv.notify_one();
 }
 
 static const char *level_to_str(Level level) {
@@ -101,7 +123,7 @@ bool check_level(Level level) {
     return level >= level_threshold;
 }
 
-/* does not check is_init or level, only uses level for prefix generation */
+/* does not check level, only uses level for prefix generation */
 static std::string vlog_str(Level level, const char *fmt, va_list args) {
     // FIXME: really not optimized...
     std::string prefix = level_to_str(level) + ": "s;
@@ -132,9 +154,6 @@ static std::string vlog_str(Level level, const char *fmt, va_list args) {
 }
 
 void vlog(Level level, const char *fmt, va_list args) {
-    if (!is_init)
-        return;
-
     if (!check_level(level))
         return;
 
@@ -153,18 +172,17 @@ void set_level_threshold(Level level) {
     level_threshold = level;
 }
 
-static void write_str(const std::string &str) {
+static void write_str(std::string_view str) {
     std::cout << str << "\n";
+    logfile::write_line(str);
 }
 
 static void flush() {
     std::cout.flush();
+    logfile::flush();
 }
 
 static void vlog_direct(Level level, const char *fmt, va_list args) {
-    if (!is_init)
-        return;
-
     if (!check_level(level))
         return;
 
@@ -185,27 +203,28 @@ static void worker_func(std::stop_token stoken) {
     log_direct(Level::TRACE, "Started log worker");
 
     while (true) {
-        out_q_mutex.lock();
-        local_q.swap(out_q);
-        out_q_mutex.unlock();
+        {
+            std::unique_lock lock(mux);
+
+            if (!stoken.stop_requested())
+                cv.wait(lock, [&stoken] { return !out_q.empty() || stoken.stop_requested(); });
+
+            local_q.swap(out_q);
+
+            if (stoken.stop_requested() && local_q.empty())
+                break;
+        }
 
         for (const std::string &str : local_q) {
             write_str(str);
         }
         flush();
 
-        if (check_level(Level::TRACE) && local_q.size() != 0) {
-            log_direct(Level::TRACE, "Wrote %d logs", (int)local_q.size());
-        }
-
         local_q.clear();
-
-        if (stoken.stop_requested()) {
-            break;
-        }
     }
 
     log_direct(Level::TRACE, "Stopped log worker");
+    flush();
 }
 
 } // namespace mr::logs

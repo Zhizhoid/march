@@ -57,7 +57,7 @@ static Status get_shader_code(std::string &shader_code, std::string_view shader_
     shpp::IncludeMap im;
 
     for (const auto &[include_key, include_rpath] : includes) {
-        char *text = LoadFileText(fs::to_utf8(fs::resolve_app_local_path(include_rpath)).c_str());
+        char *text = LoadFileText(fs::to_utf8(fs::resolve_rpath(include_rpath)).c_str());
 
         if (text == NULL) {
             MR_LOG_ERROR("Failed to load include file: %s", include_rpath);
@@ -72,7 +72,7 @@ static Status get_shader_code(std::string &shader_code, std::string_view shader_
     prot::generate_code_dispatch_sdf_c_glsl(code_dispatch_sdf_c_glsl);
     im.add_sv("dispatch_sdf.c.glsl", code_dispatch_sdf_c_glsl);
 
-    char *initial_code = LoadFileText(fs::to_utf8(fs::resolve_app_local_path(shader_rpath)).c_str());
+    char *initial_code = LoadFileText(fs::to_utf8(fs::resolve_rpath(shader_rpath)).c_str());
 
     if (initial_code != NULL) {
         if (Status::ERROR == shpp::preprocess_str(shader_code, initial_code, im, shader_key, error))
