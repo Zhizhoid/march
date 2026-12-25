@@ -1,5 +1,6 @@
 #include <mrui.hpp>
 
+#include "popup.hpp"
 #include "ui.hpp"
 
 #include <ImGuizmo.h>
@@ -77,9 +78,19 @@ static void init_state() {
     state.from.open = true;
 }
 
+static void init_theme() {
+    ImGuiStyle &style = ImGui::GetStyle();
+
+    ImGuiStyle style_classic;
+    ImGui::StyleColorsClassic(&style_classic);
+
+    style.Colors[ImGuiCol_ModalWindowDimBg] = style_classic.Colors[ImGuiCol_ModalWindowDimBg];
+}
+
 /* raylib InitWindow must already be called before this function */
 void init() {
     rlImGuiSetup(true);
+    init_theme();
     NFD::Init();
 
     ImGui::GetIO().IniFilename = NULL;
@@ -1144,6 +1155,8 @@ static void handle_render_image() {
 
     if (dialog_ret == NativeDialogResult::ERROR) {
         MR_LOG_ERROR("Failed to show render image destination dialog: %s", dialog_error.data());
+        popup::push_message(popup::Level::ERROR, "Failed to show render image destination dialog: %s",
+                            dialog_error.data());
         return;
     }
 
@@ -1158,9 +1171,8 @@ static void handle_render_image() {
         .out_error = "Unknown error",
     };
 
-    /* TODO: show errors better, especially file related ones */
     if (dispatch_event(EventType::RENDER_IMAGE, &evt_data) != Status::OK) {
-        MR_LOG_ERROR("Failed to render image: %s", evt_data.out_error.data());
+        popup::push_message(popup::Level::ERROR, "Failed to render image: %s", evt_data.out_error.data());
     }
 }
 
@@ -1240,6 +1252,7 @@ static void show_main() {
 
         show_main_layout();
         settings_manager.show();
+        popup::show_messages();
     }
 
     ImGui::End();

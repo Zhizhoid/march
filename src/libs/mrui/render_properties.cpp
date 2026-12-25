@@ -32,6 +32,7 @@ void RenderProperties::show() {
 
     if (changed_external && ImGui::IsItemActive()) {
         MR_LOG_DEBUG("Clearing selection because settings have been changed externally");
+        /* WARNING: imgui_internal.h API! */
         ImGui::ClearActiveID();
     }
 

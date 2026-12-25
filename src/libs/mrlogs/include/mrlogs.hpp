@@ -18,7 +18,7 @@ Status init();
 void deinit();
 
 bool check_level(Level level);
-void vlog(Level level, const char *fmt, va_list argv);
+void vlog(Level level, const char *fmt, va_list args);
 [[gnu::format(printf, 2, 3)]] void log(Level level, const char *fmt, ...);
 void set_level_threshold(Level level);
 

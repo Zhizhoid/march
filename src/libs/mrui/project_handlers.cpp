@@ -1,5 +1,7 @@
 #include "ui.hpp"
 
+#include "popup.hpp"
+
 #include <imgui.h>
 #include <mrproject.hpp>
 #include <mrui.hpp>
@@ -42,7 +44,8 @@ void handle_project_save_as() {
     NativeDialogResult dialog_ret = show_native_dialog_project_save_as(path, dialog_error);
 
     if (dialog_ret == NativeDialogResult::ERROR) {
-        MR_LOG_ERROR("Failed to show project save as dialog: %s", dialog_error.data());
+        MR_LOG_ERROR("Failed to open save as dialog: %s", dialog_error.data());
+        popup::push_message(popup::Level::ERROR, "Failed to open save as dialog: %s", dialog_error.data());
         return;
     }
 
@@ -57,9 +60,8 @@ void handle_project_save_as() {
         .out_error = "Unknown error",
     };
 
-    /* TODO: show errors better, especially file related ones */
     if (dispatch_event(EventType::PROJECT_SAVE, &evt_data) != Status::OK) {
-        MR_LOG_ERROR("Failed to save project as: %s", evt_data.out_error.data());
+        popup::push_message(popup::Level::ERROR, "Failed to save project as: %s", evt_data.out_error.data());
     }
 }
 
@@ -75,9 +77,9 @@ void handle_project_save() {
         .out_error = "Unknown error",
     };
 
-    /* TODO: show errors better, especially file related ones */
     if (dispatch_event(EventType::PROJECT_SAVE, &evt_data) != Status::OK) {
         MR_LOG_ERROR("Failed to save project: %s", evt_data.out_error.data());
+        popup::push_message(popup::Level::ERROR, "Failed to save project: %s", evt_data.out_error.data());
     }
 }
 
@@ -90,6 +92,7 @@ void handle_project_load() {
 
     if (dialog_ret == NativeDialogResult::ERROR) {
         MR_LOG_ERROR("Failed to show project load dialog: %s", dialog_error.data());
+        popup::push_message(popup::Level::ERROR, "Failed to show project load dialog: %s", dialog_error.data());
         return;
     }
 
@@ -104,9 +107,9 @@ void handle_project_load() {
         .out_error = "Unknown error",
     };
 
-    /* TODO: show errors better, especially file related ones */
     if (dispatch_event(EventType::PROJECT_LOAD, &evt_data) != Status::OK) {
         MR_LOG_ERROR("Failed to load project: %s", evt_data.out_error.data());
+        popup::push_message(popup::Level::ERROR, "Failed to load project: %s", evt_data.out_error.data());
     }
 }
 
@@ -122,8 +125,8 @@ void handle_project_reload() {
     };
 
     if (dispatch_event(EventType::PROJECT_RELOAD, &evt_data) != Status::OK) {
-        /* TODO: show errors better */
-        MR_LOG_ERROR("Failed to load project: %s", evt_data.out_error.data());
+        MR_LOG_ERROR("Failed to reload project: %s", evt_data.out_error.data());
+        popup::push_message(popup::Level::ERROR, "Failed to reload project: %s", evt_data.out_error.data());
     }
 }
 
