@@ -2,6 +2,7 @@
 
 #include <cstdarg>
 #include <glm/glm.hpp>
+#include <mrcommon.hpp>
 
 namespace mr::logs {
 
@@ -13,7 +14,7 @@ enum class Level {
     ERROR,
 };
 
-void init();
+Status init();
 void deinit();
 
 bool check_level(Level level);

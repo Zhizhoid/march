@@ -1,3 +1,4 @@
+#include <iostream>
 #include <mrcommon.hpp>
 #include <mrdiag.hpp>
 #include <mrfs.hpp>
@@ -158,7 +159,10 @@ static void update_window_title() {
 }
 
 int main() {
-    logs::init();
+    if (logs::init() != Status::OK) {
+        std::cerr << "Failed to initialize the logging library" << std::endl;
+        return 1;
+    }
 
     MR_LOG_INFO("Starting March! v%s", MARCH_VERSION_STR);
 

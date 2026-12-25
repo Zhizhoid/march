@@ -1,15 +1,16 @@
 #pragma once
 
 #include <string_view>
+#include <mrcommon.hpp>
 
 namespace mr::logs {
 
 namespace logfile {
 
-void init();
+Status init();
 void deinit();
-void write_line(std::string_view str);
-void flush();
+Status write_line(std::string_view str);
+Status flush();
 
 } // namespace logfile
 

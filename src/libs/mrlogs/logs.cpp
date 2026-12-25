@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iostream>
+#include <mrcommon.hpp>
 #include <mutex>
 #include <stop_token>
 #include <string>
@@ -31,12 +32,13 @@ static std::condition_variable cv;
 
 static void worker_func(std::stop_token stoken);
 
-void init() {
+Status init() {
 #ifdef _WIN32
     init_windows();
 #endif
 
-    logfile::init();
+    if (logfile::init() != Status::OK)
+        return Status::ERROR;
 
     level_threshold = DEFAULT_LOG_LEVEL;
     worker_thread = std::jthread(worker_func);
@@ -45,6 +47,8 @@ void init() {
         std::lock_guard lock(mux);
         accepting_logs = true;
     }
+
+    return Status::OK;
 }
 
 void deinit() {
