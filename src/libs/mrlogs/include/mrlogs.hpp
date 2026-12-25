@@ -13,6 +13,10 @@ enum class Level {
     ERROR,
 };
 
+void init();
+void deinit();
+
+bool check_level(Level level);
 void vlog(Level level, const char *format_str, va_list argv);
 [[gnu::format(printf, 2, 3)]] void log(Level level, const char *formatStr, ...);
 void set_level_threshold(Level level);

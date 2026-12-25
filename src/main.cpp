@@ -157,6 +157,8 @@ static void update_window_title() {
 }
 
 int main() {
+    logs::init();
+
     MR_LOG_INFO("Starting March! v%s", MARCH_VERSION_STR);
 
     init_window();
@@ -198,6 +200,8 @@ int main() {
     deinit_window();
 
     MR_LOG_INFO("March! v%s stopped successfully", MARCH_VERSION_STR);
+
+    logs::deinit();
 
     return 0;
 }

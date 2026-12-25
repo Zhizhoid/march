@@ -77,11 +77,7 @@ static void init_state() {
     state.from.open = true;
 }
 
-/**
- * @brief Initializes the UI library.
- *
- * @note raylib InitWindow must already be called before this function
- */
+/* raylib InitWindow must already be called before this function */
 void init() {
     rlImGuiSetup(true);
     NFD::Init();

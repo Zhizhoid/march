@@ -30,12 +30,7 @@ static constexpr std::array includes{
 };
 
 /* TODO: embed shaders into the binary */
-/**
- * @brief Resolves a resource path relative to the executable location to an UTF-8 encoded absolute path.
- *
- * @param resource_path
- * @return std::string
- */
+/* resolves a resource path relative to the executable location to an UTF-8 encoded absolute path */
 static std::string resolve_resource_path(std::string_view resource_path) {
     static thread_local std::filesystem::path exec_path = GetApplicationDirectory();
 
