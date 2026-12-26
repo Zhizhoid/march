@@ -5,6 +5,7 @@
 namespace mr::settings::project {
 
 constexpr glm::ivec2 RENDER_RESOLUTION_DEFAULT = glm::ivec2(1920, 1080);
+constexpr glm::vec4 RENDER_BACKGROUND_COLOR_DEFAULT = glm::vec4(0.125, 0.125, 0.175, 1);
 
 static ProjectSettings settings;
 static Gen gen;
@@ -13,6 +14,7 @@ ProjectSettings get_default_settings() {
     ProjectSettings s;
 
     s.resolution = RENDER_RESOLUTION_DEFAULT;
+    s.bg_color = RENDER_BACKGROUND_COLOR_DEFAULT;
 
     return s;
 }

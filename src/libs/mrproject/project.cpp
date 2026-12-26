@@ -207,6 +207,7 @@ static json serialize_project_settings() {
     /* always store all settings, even with default values */
     return json{
         {"resolution", serialize_ivec2(s.resolution)},
+        {"bg_color", serialize_vec4(s.bg_color)},
     };
 }
 
@@ -219,9 +220,10 @@ static settings::project::ProjectSettings deserialize_project_settings(const jso
 
     const json *pfield = NULL;
 
-    if ((pfield = get_jopt(pj, "resolution")) != NULL) {
+    if ((pfield = get_jopt(pj, "resolution")) != NULL)
         s.resolution = deserialize_ivec2(*pfield);
-    }
+    if ((pfield = get_jopt(pj, "bg_color")) != NULL)
+        s.bg_color = deserialize_vec4(*pfield);
 
     return s;
 }

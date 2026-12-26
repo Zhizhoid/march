@@ -1,6 +1,7 @@
 #include <mrui.hpp>
 
 #include "popup.hpp"
+#include "render_properties.hpp"
 #include "scheduled.hpp"
 #include "ui.hpp"
 
@@ -450,6 +451,41 @@ static void show_objects_tab() {
     dnd_drawer.end();
 }
 
+static void draw_checker_pattern(ImDrawList *draw_list, ImVec2 im_pos, ImVec2 im_size) {
+    constexpr float CELL_SIZE = 64.0f;
+    constexpr std::array colors{
+        ImColor(128, 128, 128),
+        ImColor(204, 204, 204),
+    };
+
+    glm::vec2 vpos = helpers::ImVec2_to_vec2(im_pos);
+    glm::vec2 vend = vpos + helpers::ImVec2_to_vec2(im_size);
+
+    for (int iy = 0;; iy++) {
+        glm::vec2 p;
+        p.y = vpos.y + iy * CELL_SIZE;
+        if (p.y >= vend.y)
+            break;
+
+        for (int ix = 0;; ix++) {
+            p.x = vpos.x + ix * CELL_SIZE;
+            if (p.x >= vend.x)
+                break;
+
+            glm::vec2 p2 = glm::min(p + CELL_SIZE, vend);
+            draw_list->AddRectFilled(helpers::vec2_to_ImVec2(p), helpers::vec2_to_ImVec2(p2), colors[(iy + ix) & 1]);
+        }
+    }
+}
+
+static void draw_render_texture_fit(RenderTexture2D *texture) {
+    ImVec2 pos = ImGui::GetCursorScreenPos();
+    ImVec2 avail = ImGui::GetContentRegionAvail();
+
+    draw_checker_pattern(ImGui::GetWindowDrawList(), pos, avail);
+    rlImGuiImageRenderTextureFit(texture, true);
+}
+
 /* TODO: add toggling orthgonal/perspective */
 /* TODO: maybe add setting camera parameters directly (as numbers) */
 /* TODO: maybe fix "gimbal lock" in the ViewManipulate */
@@ -515,8 +551,7 @@ struct Viewport {
         RenderTexture2D *viewport_texture = evt_data.out_viewport_texture;
 
         if (ret == Status::OK) {
-            /* TODO: maybe fit differently, so that there is no empth space */
-            rlImGuiImageRenderTextureFit(viewport_texture, true);
+            draw_render_texture_fit(viewport_texture);
         } else {
             ImGui::TextWrapped("Viewport texture is not available: %s", evt_data.out_error.c_str());
         }

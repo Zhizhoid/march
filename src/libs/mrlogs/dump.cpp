@@ -28,4 +28,8 @@ void dump(Level level, const char *header, const glm::vec3 &v) {
     log(level, "%s\n(%f, %f, %f)", header, v.x, v.y, v.z);
 }
 
+void dump(Level level, const char *header, const glm::vec4 &v) {
+    log(level, "%s\n(%f, %f, %f, %f)", header, v.x, v.y, v.z, v.w);
+}
+
 } // namespace mr::logs

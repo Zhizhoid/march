@@ -31,6 +31,7 @@ class Renderer {
     void flush_objects();
     Status set_render_texture_resolution(int w, int h);
     void set_camera(const glm::mat4 &view, float fovy);
+    void set_bg_color(const glm::vec4 &bg_color);
 
     void render();
     RenderTexture2D &get_render_texture();

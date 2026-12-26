@@ -51,4 +51,12 @@ ImVec2 vec2_to_ImVec2(const glm::vec2 &v2) {
     return ImVec2(v2.x, v2.y);
 }
 
+glm::vec4 ImVec4_to_vec4(const ImVec4 &imv4) {
+    return glm::vec4(imv4.x, imv4.y, imv4.z, imv4.w);
+}
+
+ImVec4 vec4_to_ImVec4(const glm::vec4 &v4) {
+    return ImVec4(v4.x, v4.y, v4.z, v4.w);
+}
+
 } // namespace mr::ui::helpers

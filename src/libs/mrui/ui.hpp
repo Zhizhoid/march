@@ -24,6 +24,8 @@ void PopID_u32();
 
 glm::vec2 ImVec2_to_vec2(const ImVec2 &imv2);
 ImVec2 vec2_to_ImVec2(const glm::vec2 &v2);
+glm::vec4 ImVec4_to_vec4(const ImVec4 &imv4);
+ImVec4 vec4_to_ImVec4(const glm::vec4 &v4);
 
 } // namespace helpers
 
@@ -42,18 +44,6 @@ class SettingsManager {
 };
 
 } // namespace editor_settings
-
-/* TODO: maybe add moving/rotating camera as an object in space (and previewing it's view) */
-/* TODO: if more project settings are added, ProjectSettingsManager or similar should be added */
-class RenderProperties {
-  private:
-    settings::project::Gen gen;
-    glm::ivec2 resolution;
-
-  public:
-    void init();
-    void show();
-};
 
 enum class NativeDialogResult {
     OK,

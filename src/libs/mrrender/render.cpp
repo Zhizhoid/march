@@ -120,9 +120,6 @@ Status Renderer::init_shader_render(std::string &error) {
     u_camera_fovy_loc = GetShaderLocation(shader_render, "u_camera_fovy");
     u_bg_color_loc = GetShaderLocation(shader_render, "u_bg_color");
 
-    glm::vec4 bg_color = glm::vec4(0.125, 0.125, 0.175, 1); /* TODO: maybe make configurable */
-    SetShaderValue(shader_render, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
-
     return Status::OK;
 }
 
@@ -270,6 +267,10 @@ void Renderer::set_camera(const glm::mat4 &view, float fovy) {
     set_raw_shader_uniform(compute_program, compute_u_camera_fovy_loc, &fovy, SHADER_UNIFORM_FLOAT);
 }
 
+void Renderer::set_bg_color(const glm::vec4 &bg_color) {
+    SetShaderValue(shader_render, u_bg_color_loc, &bg_color, SHADER_UNIFORM_VEC4);
+}
+
 void Renderer::render_to_texture(RenderTexture2D &custom_texture) {
     glm::vec2 resolution(custom_texture.texture.width, custom_texture.texture.height);
     SetShaderValue(shader_render, u_resolution_loc, &resolution, SHADER_UNIFORM_VEC2);
@@ -277,7 +278,7 @@ void Renderer::render_to_texture(RenderTexture2D &custom_texture) {
     BeginTextureMode(custom_texture);
 
     BeginShaderMode(shader_render);
-    ClearBackground(WHITE);
+    ClearBackground(BLANK);
     DrawRectangle(0, 0, custom_texture.texture.width, custom_texture.texture.height, WHITE);
     EndShaderMode();
 

@@ -201,6 +201,8 @@ static Status handle_node_reparent(ui::EventDataNodeReparent *data) {
 }
 
 static Status handle_viewport_render(ui::EventDataViewportRender *data) {
+    const glm::vec4 &bg_color = settings::project::get().bg_color;
+
     data->out_viewport_texture = NULL;
 
     if (renderer->get_status() != render::RendererStatus::OK) {
@@ -213,7 +215,9 @@ static Status handle_viewport_render(ui::EventDataViewportRender *data) {
         data->out_error = "Failed to set render texture resolution";
         return Status::ERROR;
     }
+
     renderer->set_camera(data->camera_view, data->camera_fovy);
+    renderer->set_bg_color(bg_color);
 
     renderer->render();
     data->out_viewport_texture = &renderer->get_render_texture();
@@ -255,14 +259,20 @@ static Status handle_shapes_reload(ui::EventDataProjectReload *data) {
 
 static Status handle_render_image(ui::EventDataRenderImage *data) {
     const glm::ivec2 &resolution = settings::project::get().resolution;
+    const glm::vec4 &bg_color = settings::project::get().bg_color;
+
     /* TODO: add selecting camera settings for rendering */
+    /* for now relying on camera settings being already set by handle_viewport_render */
     RenderTexture texture = LoadRenderTexture(resolution.x, resolution.y);
+
     if (!IsRenderTextureValid(texture)) {
         data->out_error = "Failed to load render texture";
         return Status::ERROR;
     }
 
+    renderer->set_bg_color(bg_color);
     renderer->render_to_texture(texture);
+
     Image image = LoadImageFromTexture(texture.texture);
 
     UnloadRenderTexture(texture);

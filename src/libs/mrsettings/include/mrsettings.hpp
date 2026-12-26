@@ -12,6 +12,7 @@ using Gen = uint64_t;
 
 struct ProjectSettings {
     glm::ivec2 resolution;
+    glm::vec4 bg_color;
 };
 
 void init();
