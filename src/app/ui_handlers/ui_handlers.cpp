@@ -201,14 +201,18 @@ static Status handle_node_reparent(ui::EventDataNodeReparent *data) {
 }
 
 static Status handle_viewport_render(ui::EventDataViewportRender *data) {
+    data->out_viewport_texture = NULL;
+
     if (renderer->get_status() != render::RendererStatus::OK) {
-        data->out_viewport_texture = NULL;
         data->out_error = renderer->get_error();
         return Status::ERROR;
     }
 
     renderer->flush_objects();
-    renderer->set_render_texture_resolution(data->viewport_width, data->viewport_height);
+    if (renderer->set_render_texture_resolution(data->viewport_width, data->viewport_height) != Status::OK) {
+        data->out_error = "Failed to set render texture resolution";
+        return Status::ERROR;
+    }
     renderer->set_camera(data->camera_view, data->camera_fovy);
 
     renderer->render();
@@ -253,11 +257,20 @@ static Status handle_render_image(ui::EventDataRenderImage *data) {
     const glm::ivec2 &resolution = settings::project::get().resolution;
     /* TODO: add selecting camera settings for rendering */
     RenderTexture texture = LoadRenderTexture(resolution.x, resolution.y);
+    if (!IsRenderTextureValid(texture)) {
+        data->out_error = "Failed to load render texture";
+        return Status::ERROR;
+    }
 
     renderer->render_to_texture(texture);
     Image image = LoadImageFromTexture(texture.texture);
 
     UnloadRenderTexture(texture);
+
+    if (!IsImageValid(image)) {
+        data->out_error = "Failed to load image";
+        return Status::ERROR;
+    }
 
     ImageFlipVertical(&image);
     bool ok = ExportImage(image, data->path.c_str());

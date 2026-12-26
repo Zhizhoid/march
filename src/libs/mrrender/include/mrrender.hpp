@@ -29,7 +29,7 @@ class Renderer {
     void reload_shaders();
 
     void flush_objects();
-    void set_render_texture_resolution(int w, int h);
+    Status set_render_texture_resolution(int w, int h);
     void set_camera(const glm::mat4 &view, float fovy);
 
     void render();

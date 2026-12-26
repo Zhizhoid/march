@@ -50,6 +50,14 @@ static void set_raw_shader_uniform_matrix(unsigned int shader, int locIndex, Mat
     }
 }
 
+static bool is_raw_shader_valid(unsigned int shader) {
+    return shader > 0;
+}
+
+static bool is_raw_program_valid(unsigned int program) {
+    return program > 0;
+}
+
 static Status get_shader_code(std::string &shader_code, std::string_view shader_rpath, std::string_view shader_key,
                               std::string &error) {
     Status ret = Status::OK;
@@ -61,6 +69,7 @@ static Status get_shader_code(std::string &shader_code, std::string_view shader_
 
         if (text == NULL) {
             MR_LOG_ERROR("Failed to load include file: %s", include_rpath);
+            /* if the file was needed, preprocess_str will fail, so not failing here */
             continue;
         }
 
@@ -81,6 +90,7 @@ static Status get_shader_code(std::string &shader_code, std::string_view shader_
         UnloadFileText(initial_code);
     } else {
         MR_LOG_ERROR("Failed to load shader code: " MR_LOG_FS_SV, MR_LOG_ARG_SV(shader_rpath));
+        ret = Status::ERROR;
     }
 
     for (char *text : loaded_includes) {
@@ -99,6 +109,10 @@ Status Renderer::init_shader_render(std::string &error) {
     }
 
     shader_render = LoadShaderFromMemory(NULL, shader_code.c_str());
+    if (!IsShaderValid(shader_render)) {
+        error = "Failed to load the render shader";
+        return Status::ERROR;
+    }
 
     u_object_count_loc = GetShaderLocation(shader_render, "u_object_count");
     u_resolution_loc = GetShaderLocation(shader_render, "u_resolution");
@@ -113,7 +127,7 @@ Status Renderer::init_shader_render(std::string &error) {
 }
 
 void Renderer::deinit_shader_render() {
-    if (shader_render.id != 0)
+    if (IsShaderValid(shader_render))
         UnloadShader(shader_render);
 
     shader_render = {};
@@ -129,7 +143,17 @@ Status Renderer::init_shader_compute(std::string &error) {
     }
 
     compute_shader = rlLoadShader(shader_code.data(), RL_COMPUTE_SHADER);
+    if (!is_raw_shader_valid(compute_shader)) {
+        error = "Failed to load the compute shader";
+        return Status::ERROR;
+    }
+
     compute_program = rlLoadShaderProgramCompute(compute_shader);
+    if (!is_raw_program_valid(compute_program)) {
+        rlUnloadShader(compute_shader);
+        error = "Failed to load the compute shader program";
+        return Status::ERROR;
+    }
 
     /* FIXME: placeholder, move out uniform handling to some some struct and don't store each uniform here separately */
     /* TODO: when that is done, also debug log the uniform locations */
@@ -143,9 +167,9 @@ Status Renderer::init_shader_compute(std::string &error) {
 }
 
 void Renderer::deinit_shader_compute() {
-    if (compute_shader != 0)
+    if (is_raw_shader_valid(compute_shader))
         rlUnloadShader(compute_shader);
-    if (compute_program != 0)
+    if (is_raw_program_valid(compute_program))
         rlUnloadShaderProgram(compute_program);
 
     compute_shader = 0;
@@ -218,17 +242,18 @@ void Renderer::flush_objects() {
 
 /* TODO: maybe add an option to render in half resolution when something is moving or windows is being resized */
 /* TODO: maybe add an option to only reload the texture if user finished resizing the window */
-void Renderer::set_render_texture_resolution(int w, int h) {
+Status Renderer::set_render_texture_resolution(int w, int h) {
     if (w <= 0 || h <= 0)
-        return;
+        return Status::OK;
 
     if (render_texture.id != 0 && w == render_texture.texture.width && h == render_texture.texture.height)
-        return;
+        return Status::OK;
 
-    if (render_texture.id != 0)
+    if (IsRenderTextureValid(render_texture))
         UnloadRenderTexture(render_texture);
 
     render_texture = LoadRenderTexture(w, h);
+    return IsRenderTextureValid(render_texture) ? Status::OK : Status::ERROR;
 }
 
 static Matrix mat4_to_raylib_matrix(const glm::mat4 &m) {
