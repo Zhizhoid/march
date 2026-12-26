@@ -34,9 +34,10 @@ bool PopupDialog::show() {
     bool open = true;
 
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(300, 200), ImGuiCond_Appearing);
-    if (ImGui::BeginPopupModal(label.c_str(), &open)) {
-        ImGui::TextWrapped("%s", body.c_str());
+    if (ImGui::BeginPopupModal(label.c_str(), &open, ImGuiWindowFlags_NoResize)) {
+        ImGui::Text("%s", body.c_str());
+
+        ImGui::Spacing();
 
         for (size_t i = 0; i < options.size(); i++) {
             const auto &opt = options[i];
