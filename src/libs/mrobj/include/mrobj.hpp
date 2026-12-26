@@ -7,7 +7,6 @@
 #include <mrcommon.hpp>
 #include <mrmath.hpp>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -161,7 +160,7 @@ ShapeRegistry &get_shape_registry();
 
 bool node_exists(NodeId node_id);
 
-NodeId create_node(NodeType node_type, std::string_view node_name);
+NodeId create_node(NodeType node_type, std::string node_name);
 void delete_node(NodeId node_id);
 
 void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id);

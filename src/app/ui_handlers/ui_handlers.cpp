@@ -93,7 +93,7 @@ static Status handle_node_create(ui::EventDataNodeCreate *data) {
         return Status::ERROR;
     }
 
-    obj::NodeId node_id = obj::create_node(data->node_type, data->node_name);
+    obj::NodeId node_id = obj::create_node(data->node_type, std::string(data->node_name));
     obj::NodeRef node(node_id);
     node->op = obj::NodeOperation::UNION; /* union by default */
     node->set_transform(math::UniformTransform());

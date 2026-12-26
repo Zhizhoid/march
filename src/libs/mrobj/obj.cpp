@@ -165,17 +165,15 @@ static NodeId allocate_node_id() {
 }
 
 /* invalidates all references to existing nodes */
-NodeId create_node(NodeType node_type, std::string_view node_name) {
-    /* just in case name references the name of an existing node */
-    std::string name_copy(node_name);
-
+NodeId create_node(NodeType node_type, std::string node_name) {
+    /* node_name is std::string just in case name references the name of an existing node */
     NodeId node_id = allocate_node_id();
     Node &node = get_node(node_id);
 
     node.id = node_id;
     node.revision = get_next_node_revision();
     node.type = node_type;
-    node.name = std::move(name_copy);
+    node.name = std::move(node_name);
     node.op = NodeOperation::NONE;
     node.op_factor = 0;
     node._transform = math::UniformTransform();

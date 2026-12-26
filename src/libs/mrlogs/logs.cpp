@@ -63,7 +63,7 @@ void deinit() {
     logfile::deinit();
 }
 
-static void push_str(std::string &&str) {
+static void push_str(std::string str) {
     {
         std::lock_guard lock(mux);
 
