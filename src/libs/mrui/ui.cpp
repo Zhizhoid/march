@@ -1,6 +1,7 @@
 #include <mrui.hpp>
 
 #include "popup.hpp"
+#include "scheduled.hpp"
 #include "ui.hpp"
 
 #include <ImGuizmo.h>
@@ -18,7 +19,6 @@
 #include <mrobj.hpp>
 #include <mrproject.hpp>
 #include <mrsettings.hpp>
-#include <queue>
 #include <rlImGui.h>
 #include <string>
 #include <tuple>
@@ -74,6 +74,7 @@ void commit() {
 
 static void init_state() {
     state.to.event_handler_cb = NULL;
+    state.to.window_should_close = false;
 
     state.from.open = true;
 }
@@ -104,31 +105,6 @@ void deinit() {
     NFD::Quit();
     rlImGuiShutdown();
 }
-
-struct ScheduledActions {
-  public:
-    using ActionCb = std::function<void()>;
-
-    void begin() {
-        q = {};
-    }
-
-    void push(ActionCb action) {
-        q.push(action);
-    }
-
-    void end() {
-        while (!q.empty()) {
-            q.front()();
-            q.pop();
-        }
-    }
-
-  private:
-    std::queue<ActionCb> q;
-};
-
-ScheduledActions scheduled_actions;
 
 /* returned prev_child may be null() */
 static std::pair<obj::SceneRef, obj::NodeRef> get_target_parent_and_prev_child_by_selected_node(obj::NodeRef node) {
@@ -411,7 +387,7 @@ struct ObjectTree {
             .prev_child = prev_child,
         };
 
-        scheduled_actions.push([evt_data] mutable { //
+        scheduled::push([evt_data] mutable { //
             if (dispatch_event(EventType::NODE_REPARENT, &evt_data) == Status::OK)
                 commit();
         });
@@ -1061,13 +1037,17 @@ static void show_inspector_tab() {
 }
 
 static void handle_undo() {
-    /* don't handle error in any special way */
-    dispatch_event(EventType::UB_UNDO, NULL);
+    scheduled::push([] {
+        /* don't handle error in any special way */
+        dispatch_event(EventType::UB_UNDO, NULL);
+    });
 }
 
 static void handle_redo() {
-    /* don't handle error in any special way */
-    dispatch_event(EventType::UB_REDO, NULL);
+    scheduled::push([] {
+        /* don't handle error in any special way */
+        dispatch_event(EventType::UB_REDO, NULL);
+    });
 }
 
 static void handle_shortcuts() {
@@ -1076,19 +1056,19 @@ static void handle_shortcuts() {
     }
 
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S)) {
-        scheduled_actions.push(handle_project_save);
+        handle_project_save();
     }
 
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S)) {
-        scheduled_actions.push(handle_project_save_as);
+        handle_project_save_as();
     }
 
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z)) {
-        scheduled_actions.push(handle_undo);
+        handle_undo();
     }
 
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z) || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y)) {
-        scheduled_actions.push(handle_redo);
+        handle_redo();
     }
 }
 
@@ -1153,14 +1133,14 @@ static NativeDialogResult show_native_dialog_render_image_destination(std::strin
     return handle_nfd_result(result, nfd_path, path, error);
 }
 
-static void handle_render_image() {
+static void render_image_for_real() {
     std::string path, dialog_error;
     NativeDialogResult dialog_ret = show_native_dialog_render_image_destination(path, dialog_error);
 
     if (dialog_ret == NativeDialogResult::ERROR) {
         MR_LOG_ERROR("Failed to show render image destination dialog: %s", dialog_error.data());
-        popup::push_message(popup::Level::ERROR, "Failed to show render image destination dialog: %s",
-                            dialog_error.data());
+        popup::msg::push(popup::msg::Level::ERROR, "Failed to show render image destination dialog: %s",
+                         dialog_error.data());
         return;
     }
 
@@ -1176,8 +1156,20 @@ static void handle_render_image() {
     };
 
     if (dispatch_event(EventType::RENDER_IMAGE, &evt_data) != Status::OK) {
-        popup::push_message(popup::Level::ERROR, "Failed to render image: %s", evt_data.out_error.data());
+        popup::msg::push(popup::msg::Level::ERROR, "Failed to render image: %s", evt_data.out_error.data());
     }
+}
+
+static void handle_render_image() {
+    scheduled::push(render_image_for_real);
+}
+
+static void quit_for_real() {
+    state.from.open = false;
+}
+
+static void handle_quit() {
+    unsaved_changes_confirm_action(quit_for_real);
 }
 
 static void show_menu_bar() {
@@ -1189,36 +1181,36 @@ static void show_menu_bar() {
             handle_project_load();
 
         if (ImGui::MenuItem("Save project"))
-            scheduled_actions.push(handle_project_save);
+            handle_project_save();
 
         if (ImGui::MenuItem("Save project as..."))
-            scheduled_actions.push(handle_project_save_as);
+            handle_project_save_as();
 
         if (ImGui::MenuItem("Reload project", NULL, false, project::get().has_location))
-            scheduled_actions.push(handle_project_reload);
+            handle_project_reload();
 
         if (ImGui::MenuItem("Settings"))
             settings_manager.open();
 
         if (ImGui::MenuItem("Quit"))
-            state.from.open = false;
+            handle_quit();
 
         ImGui::EndMenu();
     }
 
     if (ImGui::BeginMenu("Edit")) {
         if (ImGui::MenuItem("Undo"))
-            scheduled_actions.push(handle_undo);
+            handle_undo();
 
         if (ImGui::MenuItem("Redo"))
-            scheduled_actions.push(handle_redo);
+            handle_redo();
 
         ImGui::EndMenu();
     }
 
     if (ImGui::BeginMenu("Render")) {
         if (ImGui::MenuItem("Render image"))
-            scheduled_actions.push(handle_render_image);
+            handle_render_image();
 
         ImGui::EndMenu();
     }
@@ -1245,6 +1237,9 @@ static void show_main() {
     ImGui::PopStyleVar();
     ImGui::PopStyleVar();
 
+    if (state.to.window_should_close)
+        handle_quit();
+
     if (ret) {
         if (ImGui::BeginMenuBar()) {
             show_menu_bar();
@@ -1254,14 +1249,15 @@ static void show_main() {
         show_main_layout();
         settings_manager.show();
 
-        popup::show_messages();
+        /* must be at the end, so that all actions scheduled by the popups are executed this frame */
+        popup::show_popups();
     }
 
     ImGui::End();
 }
 
 void draw_ui() {
-    scheduled_actions.begin();
+    scheduled::begin();
     rlImGuiBegin();
 
     ImGuizmo::BeginFrame();
@@ -1272,7 +1268,7 @@ void draw_ui() {
     ImGui::PopStyleVar();
 
     rlImGuiEnd();
-    scheduled_actions.end();
+    scheduled::end();
 }
 
 EditorState *get_state() {

@@ -31,6 +31,7 @@ struct EditorSettings {
 struct EditorState {
     struct {
         std::function<Status(EventType type, void *data)> event_handler_cb;
+        bool window_should_close; /* should be set every frame (or at least should be reset back to false) */
     } to;
 
     struct {

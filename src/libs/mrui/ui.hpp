@@ -71,5 +71,6 @@ void handle_project_save();
 void handle_project_load();
 void handle_project_new();
 void handle_project_reload();
+void unsaved_changes_confirm_action(std::function<void()> cb);
 
 } // namespace mr::ui

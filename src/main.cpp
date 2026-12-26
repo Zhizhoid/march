@@ -181,7 +181,9 @@ int main() {
     /* resets undo buffer and creates initial commit */
     project::get().clear();
 
-    while (!WindowShouldClose()) {
+    while (true) {
+        ui::get_state()->to.window_should_close = WindowShouldClose();
+
         update_window_title();
 
         BeginDrawing();

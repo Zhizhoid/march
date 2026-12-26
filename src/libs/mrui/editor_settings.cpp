@@ -1,6 +1,7 @@
 #include "ui.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <imgui.h>
 #include <mrlogs.hpp>
 #include <mrui.hpp>
@@ -31,7 +32,8 @@ void SettingsManager::close() {
 }
 
 template <typename T, size_t N>
-static bool show_enum_combo(const char *label, T &dst, const std::array<T, N> &values, const char *(*label_map)(T)) {
+static bool show_enum_combo(const char *label, T &dst, const std::array<T, N> &values,
+                            std::function<const char *(T)> label_map) {
     bool changed = false;
 
     if (ImGui::BeginCombo(label, label_map((dst)))) {
@@ -77,7 +79,8 @@ static void show_setting_target_fps(EditorSettings *settings) {
 
     ImGui::SameLine();
     ImGui::SetNextItemWidth(120);
-    bool mode_changed = show_enum_combo("##target_fps_mode", settings->target_fps_mode, modes, target_fps_mode_str);
+    bool mode_changed =
+        show_enum_combo("##target_fps_mode", settings->target_fps_mode, modes, std::function(target_fps_mode_str));
 
     if (settings->target_fps_mode == TargetFPSMode::CUSTOM) {
         if (mode_changed) {
@@ -122,7 +125,7 @@ static void show_setting_log_level_threshold(EditorSettings *settings) {
 
     ImGui::SameLine();
     ImGui::SetNextItemWidth(120);
-    show_enum_combo("##log_level_threshold", settings->log_level_threshold, levels, log_level_str);
+    show_enum_combo("##log_level_threshold", settings->log_level_threshold, levels, std::function(log_level_str));
 }
 
 void SettingsManager::show() {
@@ -146,4 +149,4 @@ void SettingsManager::show() {
         close();
 }
 
-} // namespace mr::ui::settings
+} // namespace mr::ui::editor_settings

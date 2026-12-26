@@ -1,12 +1,14 @@
 #include "ui.hpp"
 
 #include "popup.hpp"
+#include "scheduled.hpp"
 
 #include <imgui.h>
 #include <mrproject.hpp>
 #include <mrui.hpp>
 #include <nfd.h>
 #include <nfd.hpp>
+#include <utility>
 
 namespace mr::ui {
 
@@ -39,13 +41,41 @@ static NativeDialogResult show_native_dialog_project_save_as(std::string &path, 
     return handle_nfd_result(result, nfd_path, path, error);
 }
 
-void handle_project_save_as() {
+static void project_save_for_real();
+
+void unsaved_changes_confirm_action(std::function<void()> cb) {
+    if (!project::get().is_dirty) {
+        scheduled::push(std::move(cb));
+        return;
+    }
+
+    popup::dialog::push("Unsaved changes", "Save changes to file?",
+                        {
+                            {
+                                "Save",
+                                [cb] {
+                                    scheduled::push(project_save_for_real);
+                                    scheduled::push(std::move(cb));
+                                },
+                            },
+                            {
+                                "Don't save",
+                                [cb] { scheduled::push(std::move(cb)); },
+                            },
+                            {
+                                "Cancel",
+                                {},
+                            },
+                        });
+}
+
+static void project_save_as_for_real() {
     std::string path, dialog_error;
     NativeDialogResult dialog_ret = show_native_dialog_project_save_as(path, dialog_error);
 
     if (dialog_ret == NativeDialogResult::ERROR) {
         MR_LOG_ERROR("Failed to open save as dialog: %s", dialog_error.data());
-        popup::push_message(popup::Level::ERROR, "Failed to open save as dialog: %s", dialog_error.data());
+        popup::msg::push(popup::msg::Level::ERROR, "Failed to open save as dialog: %s", dialog_error.data());
         return;
     }
 
@@ -61,11 +91,15 @@ void handle_project_save_as() {
     };
 
     if (dispatch_event(EventType::PROJECT_SAVE, &evt_data) != Status::OK) {
-        popup::push_message(popup::Level::ERROR, "Failed to save project as: %s", evt_data.out_error.data());
+        popup::msg::push(popup::msg::Level::ERROR, "Failed to save project as: %s", evt_data.out_error.data());
     }
 }
 
-void handle_project_save() {
+void handle_project_save_as() {
+    scheduled::push(project_save_as_for_real);
+}
+
+static void project_save_for_real() {
     if (!project::get().has_location) {
         handle_project_save_as();
         return;
@@ -79,20 +113,22 @@ void handle_project_save() {
 
     if (dispatch_event(EventType::PROJECT_SAVE, &evt_data) != Status::OK) {
         MR_LOG_ERROR("Failed to save project: %s", evt_data.out_error.data());
-        popup::push_message(popup::Level::ERROR, "Failed to save project: %s", evt_data.out_error.data());
+        popup::msg::push(popup::msg::Level::ERROR, "Failed to save project: %s", evt_data.out_error.data());
     }
 }
 
-/* TODO: maybe save/load viewport camera transform (also reset to default on "New project") */
-void handle_project_load() {
-    /* TODO: if project is unsaved, ask for confirmation */
+void handle_project_save() {
+    scheduled::push(project_save_for_real);
+}
 
+/* TODO: maybe save/load viewport camera transform (also reset to default on "New project") */
+static void project_load_for_real() {
     std::string path, dialog_error;
     NativeDialogResult dialog_ret = show_native_dialog_project_load(path, dialog_error);
 
     if (dialog_ret == NativeDialogResult::ERROR) {
         MR_LOG_ERROR("Failed to show project load dialog: %s", dialog_error.data());
-        popup::push_message(popup::Level::ERROR, "Failed to show project load dialog: %s", dialog_error.data());
+        popup::msg::push(popup::msg::Level::ERROR, "Failed to show project load dialog: %s", dialog_error.data());
         return;
     }
 
@@ -109,25 +145,35 @@ void handle_project_load() {
 
     if (dispatch_event(EventType::PROJECT_LOAD, &evt_data) != Status::OK) {
         MR_LOG_ERROR("Failed to load project: %s", evt_data.out_error.data());
-        popup::push_message(popup::Level::ERROR, "Failed to load project: %s", evt_data.out_error.data());
+        popup::msg::push(popup::msg::Level::ERROR, "Failed to load project: %s", evt_data.out_error.data());
     }
 }
 
-void handle_project_new() {
-    /* TODO: if project is unsaved, ask for confirmation */
+void handle_project_load() {
+    unsaved_changes_confirm_action(project_load_for_real);
+}
+
+static void project_new_for_real() {
     dispatch_event(EventType::PROJECT_NEW, NULL);
 }
 
-void handle_project_reload() {
-    /* TODO: if project is unsaved, ask for confirmation */
+void handle_project_new() {
+    unsaved_changes_confirm_action(project_new_for_real);
+}
+
+static void project_reload_for_real() {
     EventDataProjectReload evt_data = {
         .out_error = "Unknown error",
     };
 
     if (dispatch_event(EventType::PROJECT_RELOAD, &evt_data) != Status::OK) {
         MR_LOG_ERROR("Failed to reload project: %s", evt_data.out_error.data());
-        popup::push_message(popup::Level::ERROR, "Failed to reload project: %s", evt_data.out_error.data());
+        popup::msg::push(popup::msg::Level::ERROR, "Failed to reload project: %s", evt_data.out_error.data());
     }
+}
+
+void handle_project_reload() {
+    unsaved_changes_confirm_action(project_reload_for_real);
 }
 
 } // namespace mr::ui
