@@ -345,4 +345,8 @@ std::string Renderer::get_error() {
     return status_error;
 }
 
+size_t Renderer::get_max_object_count() {
+    return objects.size();
+}
+
 } // namespace mr::render

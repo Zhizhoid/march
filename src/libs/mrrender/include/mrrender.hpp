@@ -42,6 +42,8 @@ class Renderer {
     RendererStatus get_status();
     std::string get_error();
 
+    size_t get_max_object_count();
+
   private:
     RendererStatus status = RendererStatus::UNINITIALIZED;
     std::string status_error = "Renderer is not initialized";

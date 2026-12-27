@@ -22,7 +22,8 @@
 #define MR_OBJECT_OP_SUBTRACT 3
 
 /* SYNC WITH GLSL! */
-#define MR_MAX_SCENE_DEPTH 64
+/* root scene has a depth of 0, its child node of type scene has a depth of 1, etc. */
+#define MR_MAX_SCENE_DEPTH 63
 
 /* SYNC WITH GLSL! */
 #define MR_NID_NULL 0xFFFFFFFFu

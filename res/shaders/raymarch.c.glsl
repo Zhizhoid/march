@@ -123,7 +123,7 @@ float do_op_color(uint op, float a, float b, float k, vec3 a_color, vec3 b_color
     }
 }
 
-float dstack[MR_MAX_SCENE_DEPTH];
+float dstack[MR_MAX_SCENE_DEPTH + 1];
 
 /* may set error if MR_DEBUG_SHADERS is defined */
 float sdf_root(vec3 p) {
@@ -135,7 +135,7 @@ float sdf_root(vec3 p) {
 
         switch (obj.type) {
         case MR_OBJECT_TYPE_SCENE_BEG:
-            MR_ASSERT(stack_frame < MR_MAX_SCENE_DEPTH - 1, INF); /* if false: scene depth limit exceeded */
+            MR_ASSERT(stack_frame < MR_MAX_SCENE_DEPTH, INF); /* if false: scene depth limit exceeded */
 
             stack_frame++;
             dstack[stack_frame] = INF;
@@ -156,7 +156,7 @@ float sdf_root(vec3 p) {
     return dstack[0];
 }
 
-uint nidstack[MR_MAX_SCENE_DEPTH];
+uint nidstack[MR_MAX_SCENE_DEPTH + 1];
 
 /* may set error if MR_DEBUG_SHADERS is defined */
 uint get_nid(vec3 p) {
@@ -169,7 +169,7 @@ uint get_nid(vec3 p) {
 
         switch (obj.type) {
         case MR_OBJECT_TYPE_SCENE_BEG:
-            MR_ASSERT(stack_frame < MR_MAX_SCENE_DEPTH - 1, MR_NID_NULL); /* if false: scene depth limit exceeded */
+            MR_ASSERT(stack_frame < MR_MAX_SCENE_DEPTH, MR_NID_NULL); /* if false: scene depth limit exceeded */
 
             stack_frame++;
             dstack[stack_frame] = INF;
@@ -193,7 +193,7 @@ uint get_nid(vec3 p) {
     return nidstack[0];
 }
 
-vec3 colstack[MR_MAX_SCENE_DEPTH];
+vec3 colstack[MR_MAX_SCENE_DEPTH + 1];
 
 /* may set error if MR_DEBUG_SHADERS is defined */
 vec3 get_color(vec3 p) {
@@ -207,7 +207,7 @@ vec3 get_color(vec3 p) {
 
         switch (obj.type) {
         case MR_OBJECT_TYPE_SCENE_BEG:
-            MR_ASSERT(stack_frame < MR_MAX_SCENE_DEPTH - 1, COLOR_NULL); /* if false: scene depth limit exceeded */
+            MR_ASSERT(stack_frame < MR_MAX_SCENE_DEPTH, COLOR_NULL); /* if false: scene depth limit exceeded */
 
             stack_frame++;
             dstack[stack_frame] = INF;

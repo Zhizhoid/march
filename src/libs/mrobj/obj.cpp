@@ -100,9 +100,40 @@ static NodeId root_node_id;
 static uint32_t next_node_gen = 0;
 static NodeRevision next_node_revision = NODE_REVISION_INVALID + 1;
 static ShapeRegistry shape_registry;
+static NodeTreeStat stat;
+
+static void stat_reset() {
+    stat = {
+        .object_node_cnt = 0,
+        .scene_node_cnt = 0,
+    };
+}
+
+static void stat_add_node(NodeType node_type) {
+    switch (node_type) {
+    case NodeType::SCENE:
+        stat.scene_node_cnt++;
+        break;
+    case NodeType::OBJECT:
+        stat.object_node_cnt++;
+        break;
+    }
+}
+
+static void stat_del_node(NodeType node_type) {
+    switch (node_type) {
+    case NodeType::SCENE:
+        stat.scene_node_cnt--;
+        break;
+    case NodeType::OBJECT:
+        stat.object_node_cnt--;
+        break;
+    }
+}
 
 void init() {
     pool.init(NODE_POOL_INIT_CAPACITY);
+    stat_reset();
     root_node_id = create_node(NodeType::SCENE, "__root");
     shape_registry.init();
 }
@@ -189,6 +220,8 @@ NodeId create_node(NodeType node_type, std::string node_name) {
     node.data.scene.first_child_id = NODE_ID_NULL;
     node.data.scene.last_child_id = NODE_ID_NULL;
 
+    stat_add_node(node_type);
+
     return node_id;
 }
 
@@ -196,6 +229,8 @@ void delete_node(NodeId node_id) {
     assert(node_id != root_node_id);
 
     Node &node = get_node(node_id);
+
+    stat_del_node(node.type);
 
     if (node.parent_id != NODE_ID_NULL)
         remove_child(node_id);
@@ -299,6 +334,42 @@ bool is_ancestor_incl(NodeId ancestor, NodeId descendant) {
     return false;
 }
 
+/* orphan node (e.g. root node) is at depth 0, its children are at depth 1, etc. */
+size_t get_node_depth(NodeId node_id) {
+    size_t cnt = 0;
+
+    while (node_exists(node_id)) {
+        node_id = get_node(node_id).parent_id;
+        cnt++;
+    }
+
+    return cnt - 1;
+}
+
+/* If node_id points to an object, returns 0. */
+/* Otherwise, returns the amount of scene nodes on the simple path from node_id to the lower-most scene node out of
+ * node_id and all node_id's ancestor scene nodes. */
+/* Traverses the whole sub-tree. */
+size_t get_subtree_scene_depth(NodeId node_id) {
+    if (!node_exists(node_id))
+        return 0;
+
+    Node &node = get_node(node_id);
+
+    if (node.type != NodeType::SCENE)
+        return 0;
+
+    size_t max_child_subtree_depth = 0;
+
+    for (NodeId child_id = node.data.scene.first_child_id; child_id != NODE_ID_NULL;
+         child_id = get_node(child_id).next_child_id) {
+        max_child_subtree_depth = std::max(max_child_subtree_depth, get_subtree_scene_depth(child_id));
+    }
+
+    /* +1 for self */
+    return max_child_subtree_depth + 1;
+}
+
 void clear_root_scene() {
     NodeId child_id = get_node(root_node_id).data.scene.first_child_id;
 
@@ -326,11 +397,18 @@ void apply_compact(const std::vector<Node> &v) {
     pool.deinit_no_free();
     pool.init(required_pool_size);
 
+    stat_reset();
+
     for (const Node &node : v) {
         uint32_t pool_idx = get_pool_idx(node.id);
         pool.force_occupy_slot(pool_idx);
         pool.slots[pool_idx].node = node;
+        stat_add_node(node.type);
     }
+}
+
+const NodeTreeStat &get_node_tree_stat() {
+    return stat;
 }
 
 } // namespace mr::obj

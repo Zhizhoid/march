@@ -125,11 +125,11 @@ struct NodeData {
     NodeDataObject object;
 };
 
+/* TODO: maybe change name from string to some statically sized storage type (and add max name length) */
 struct Node {
     NodeId id = NODE_ID_NULL;
     NodeRevision revision;
-    /* TODO: maybe change from string to some statically sized storage type (and add max name length) */
-    NodeType type;
+    NodeType type; /* must not be changed after the node has been created */
     std::string name;
     NodeOperation op;
     float op_factor; /* operation smoothing factor */
@@ -152,6 +152,11 @@ struct Node {
     const glm::mat4 &get_model_global();
 };
 
+struct NodeTreeStat {
+    uint32_t object_node_cnt;
+    uint32_t scene_node_cnt; /* includes root node */
+};
+
 void init();
 void deinit();
 
@@ -168,6 +173,8 @@ void add_child(NodeId parent_id, NodeId child_id, NodeId prev_child_id);
 void remove_child(NodeId child_id);
 
 bool is_ancestor_incl(NodeId ancestor, NodeId descendant);
+size_t get_node_depth(NodeId node_id);
+size_t get_subtree_scene_depth(NodeId node_id);
 
 void clear_root_scene();
 
@@ -189,6 +196,8 @@ NodeRevision bump_revision(NodeId node_id);
 
 void store_compact(std::vector<Node> &v);
 void apply_compact(const std::vector<Node> &v);
+
+const NodeTreeStat &get_node_tree_stat();
 
 /* NodeRef */
 
@@ -217,6 +226,8 @@ struct NodeRef {
     inline void add_child(NodeRef child, NodeRef prev_child);
     inline void orphan();
     inline bool is_descendant_of_incl(NodeRef ancestor);
+    inline size_t get_depth();
+    inline size_t get_subtree_scene_depth();
 
     inline NodeRevision bump_revision();
 };
@@ -274,6 +285,12 @@ inline void NodeRef::orphan() {
 }
 inline bool NodeRef::is_descendant_of_incl(NodeRef ancestor) {
     return is_ancestor_incl(ancestor.node_id, node_id);
+}
+inline size_t NodeRef::get_depth() {
+    return get_node_depth(node_id);
+}
+inline size_t NodeRef::get_subtree_scene_depth() {
+    return obj::get_subtree_scene_depth(node_id);
 }
 inline NodeRevision NodeRef::bump_revision() {
     return obj::bump_revision(node_id);

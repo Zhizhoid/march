@@ -386,11 +386,16 @@ struct ObjectTree {
             .node = dropped_node,
             .parent = parent,
             .prev_child = prev_child,
+
+            .out_error = "Unknown error",
         };
 
         scheduled::push([evt_data] mutable { //
-            if (dispatch_event(EventType::NODE_REPARENT, &evt_data) == Status::OK)
+            if (dispatch_event(EventType::NODE_REPARENT, &evt_data) == Status::OK) {
                 commit();
+            } else {
+                popup::msg::push(popup::msg::Level::ERROR, "Cannot reparent node: %s", evt_data.out_error.c_str());
+            }
         });
     }
 
@@ -401,8 +406,7 @@ struct ObjectTree {
 
 static ObjectTree object_tree;
 
-/* TODO: don't let adding more nodes than MR_MAX_OBJECTS, also display the current node count */
-static void add_node(obj::NodeType node_type, std::string_view node_name) {
+static void try_add_node(obj::NodeType node_type, std::string_view node_name) {
     auto [parent, prev_child] = get_target_parent_and_prev_child_by_selected_node(selected_node);
 
     EventDataNodeCreate evt_data{
@@ -410,12 +414,16 @@ static void add_node(obj::NodeType node_type, std::string_view node_name) {
         .node_name = node_name,
         .parent = parent,
         .prev_child = prev_child,
+
         .out_new_node = obj::NodeRef::null(),
+        .out_error = "Unknown error",
     };
 
     if (dispatch_event(EventType::NODE_CREATE, &evt_data) == Status::OK) {
         commit();
         selected_node = evt_data.out_new_node;
+    } else {
+        popup::msg::push(popup::msg::Level::ERROR, "Cannot create node: %s", evt_data.out_error.c_str());
     }
 }
 
@@ -429,7 +437,7 @@ static void show_objects_tab() {
             obj::NodeType node_type = obj::NodeType::OBJECT;
             std::string_view node_name = "Object"; /* FIXME: placeholder, changed based on type and maybe increment */
 
-            add_node(node_type, node_name);
+            try_add_node(node_type, node_name);
         }
 
         ImGui::SameLine();
@@ -438,7 +446,7 @@ static void show_objects_tab() {
             obj::NodeType node_type = obj::NodeType::SCENE;
             std::string_view node_name = "Scene"; /* FIXME: placeholder, maybe increment */
 
-            add_node(node_type, node_name);
+            try_add_node(node_type, node_name);
         }
     }
     ImGui::EndChild();

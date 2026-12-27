@@ -5,6 +5,7 @@
 #include <mrobj.hpp>
 #include <mrsettings.hpp>
 #include <raylib.h>
+#include <string>
 #include <string_view>
 
 namespace mr::ui {
@@ -72,6 +73,7 @@ struct EventDataNodeCreate {
     obj::NodeRef prev_child;
 
     obj::NodeRef out_new_node;
+    std::string out_error;
 };
 
 /* TODO: use obj::NodeRef instead of obj::NodeId */
@@ -107,6 +109,8 @@ struct EventDataNodeReparent {
     obj::NodeRef node;
     obj::SceneRef parent;
     obj::NodeRef prev_child;
+
+    std::string out_error;
 };
 
 struct EventDataViewportRender {

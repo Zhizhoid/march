@@ -1,14 +1,17 @@
 #include "ui_handlers.hpp"
 
+#include <format>
 #include <glm/glm.hpp>
 #include <mrlogs.hpp>
 #include <mrobj.hpp>
 #include <mrproject.hpp>
+#include <mrprot.hpp>
 #include <mrrender.hpp>
 #include <mrsettings.hpp>
 #include <mrui.hpp>
 #include <mrundo.hpp>
 #include <raylib.h>
+#include <string>
 
 namespace mr::ui_handlers {
 
@@ -70,6 +73,50 @@ static bool is_event_type_logged(ui::EventType type) {
 #undef X
 }
 
+static size_t calc_prot_buf_obj_count(size_t cnt_object, size_t cnt_scene) {
+    /* -1 because cnt_scene includes root node */
+    return cnt_object + (cnt_scene - 1) * 2;
+}
+
+static bool check_can_create_node(ui::EventDataNodeCreate *data, std::string &error) {
+    const auto &stat = obj::get_node_tree_stat();
+    size_t cnt_object = stat.object_node_cnt;
+    size_t cnt_scene = stat.scene_node_cnt;
+
+    switch (data->node_type) {
+    case obj::NodeType::SCENE:
+        cnt_scene++;
+        break;
+    case obj::NodeType::OBJECT:
+        cnt_object++;
+        break;
+    }
+
+    size_t cnt_full = calc_prot_buf_obj_count(cnt_object, cnt_scene);
+    size_t cnt_max = renderer->get_max_object_count();
+
+    if (cnt_full > cnt_max) {
+        error = std::format("Too many nodes: creating the node will require the node buffer size {} but the maximum "
+                            "node buffer size is {}",
+                            cnt_full, cnt_max);
+        return false;
+    }
+
+    /* only need to check against MR_MAX_SCENE_DEPTH when adding NodeType::SCENE */
+    if (data->node_type == obj::NodeType::SCENE) {
+        size_t new_scene_depth = data->parent.exists() ? data->parent.get_depth() + 1 : 1;
+
+        if (new_scene_depth > MR_MAX_SCENE_DEPTH) {
+            error = std::format("Node depth limit exceeded: the depth of the new node would be {} but the maximum "
+                                "supported depth is {}",
+                                new_scene_depth, MR_MAX_SCENE_DEPTH);
+            return false;
+        }
+    }
+
+    return true;
+}
+
 static Status handle_node_create(ui::EventDataNodeCreate *data) {
     obj::ShapeId default_shape_id;
 
@@ -91,6 +138,11 @@ static Status handle_node_create(ui::EventDataNodeCreate *data) {
         MR_LOG_ERROR("Cannot create node: prev_child (" MR_OBJ_FS_NODE_ID
                      ") is not a child of parent (" MR_OBJ_FS_NODE_ID ") does not exist",
                      data->prev_child.node_id, data->parent.node_id);
+        return Status::ERROR;
+    }
+
+    if (!check_can_create_node(data, data->out_error)) {
+        MR_LOG_DEBUG("Cannot create node: %s", data->out_error.c_str());
         return Status::ERROR;
     }
 
@@ -162,6 +214,21 @@ static Status handle_node_update(ui::EventDataNodeUpdate *data) {
     return Status::OK;
 }
 
+static bool check_can_reparent_node(ui::EventDataNodeReparent *data, std::string &error) {
+    /* only depth must be checked as object/scene count does not change */
+    size_t max_new_scene_depth = data->parent.get_depth() + data->node.get_subtree_scene_depth();
+
+    if (max_new_scene_depth > MR_MAX_SCENE_DEPTH) {
+        error = std::format(
+            "Node depth limit exceeded: the maximum scene depth after reparenting the node would be {} but the maximum "
+            "supported depth is {}",
+            max_new_scene_depth, MR_MAX_SCENE_DEPTH);
+        return false;
+    }
+
+    return true;
+}
+
 static Status handle_node_reparent(ui::EventDataNodeReparent *data) {
     if (!data->node.exists()) {
         MR_LOG_ERROR("Node to reparent does not exist: (" MR_OBJ_FS_NODE_ID ")", data->node.node_id);
@@ -191,6 +258,11 @@ static Status handle_node_reparent(ui::EventDataNodeReparent *data) {
         MR_LOG_ERROR("Cannot reparent node (" MR_OBJ_FS_NODE_ID ") prev_child is the same as node (" MR_OBJ_FS_NODE_ID
                      ")",
                      data->node.node_id, data->node.node_id);
+        return Status::ERROR;
+    }
+
+    if (!check_can_reparent_node(data, data->out_error)) {
+        MR_LOG_DEBUG("Cannot reparent node: %s", data->out_error.c_str());
         return Status::ERROR;
     }
 

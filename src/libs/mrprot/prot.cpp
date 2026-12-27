@@ -69,7 +69,8 @@ static Status write_node(NodeRef node, CompCtx &ctx) {
         return write_obj(obj, ctx);
     }
 
-    if (ctx.depth == MR_MAX_SCENE_DEPTH) {
+    /* only need to check against MR_MAX_SCENE_DEPTH when adding NodeType::SCENE */
+    if (ctx.depth > MR_MAX_SCENE_DEPTH) {
         ctx.error = std::format("Scene depth ({}) exceeded", MR_MAX_SCENE_DEPTH);
         return Status::ERROR;
     }
