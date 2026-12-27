@@ -1067,7 +1067,7 @@ struct ObjectProperties {
 
     /* TODO: make shape parameters be defined in shape.json and show them instead of attr0 */
     void show_attributes() {
-        ImGui::Text("Operation smoothness:");
+        ImGui::Text("Attribute 0:");
         if (ImGui::DragFloat4("##attr0", (float *)&node_attr0, 0.01, 0, 0, "%.3f", ImGuiSliderFlags_NoRoundToFormat)) {
             upd_weak();
         }
