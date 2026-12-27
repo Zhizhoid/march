@@ -44,13 +44,17 @@ void main() {
     }
 
     vec3 p = eye_pos + ray_dir * depth; /* surface point */
+
     vec3 normal = estimate_normal(p);
     MR_ASSERT_CATCH_COLOR_RET(out_color, uv_centered);
 
-    vec3 light_dir = normalize(vec3(-0.7, 0.9, 1.0)); /* FIXME: placeholder */
-    float light_intensity = 0.5;
+    vec3 albedo = get_color(p);
+    MR_ASSERT_CATCH_COLOR_RET(out_color, uv_centered);
 
-    float lambertian = max(dot(normal, light_dir), 0.0) * light_intensity;
+    vec3 light_dir = normalize(vec3(-0.7, 0.9, 1.0)); /* FIXME: placeholder */
+    float light_intensity = 1;
+
+    vec3 lambertian = albedo * (max(dot(normal, light_dir), 0.0) * light_intensity);
 
     out_color = vec4(vec3(lambertian), 1);
 }

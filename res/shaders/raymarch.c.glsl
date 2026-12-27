@@ -19,9 +19,22 @@ float sdf_object(vec3 p, ObjectData obj) {
 /* quadratic polynomial */
 /* near-zero k results in non-smooth min */
 float smin(float a, float b, float k) {
+    k = max(k, EPSILON_TINY);
     k *= 4.0;
-    float h = max(k-abs(a-b), 0.0) / max(k, EPSILON_TINY);
-    return min(a,b) - h * h * k * (1.0 / 4.0);
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * (1.0 / 4.0);
+}
+
+/* .x - same as smin(a, b, k) */
+/* .y - mix factor */
+vec2 smin_mix(float a, float b, float k)
+{
+    k = max(k, EPSILON_TINY);
+    float h = 1.0 - min(abs(a - b) / (4.0 * k), 1.0);
+    float w = h * h;
+    float m = w * 0.5;
+    float s = w * k;
+    return (a < b) ? vec2(a - s, m) : vec2(b - s, 1.0 - m);
 }
 
 float union_sdf(float a, float b, float k) {
@@ -75,6 +88,38 @@ float do_op_nid(uint op, float a, float b, float k, uint a_nid, uint b_nid, out 
         return intersect_sdf_nid(a, b, k, a_nid, b_nid, out_nid);
     case MR_OBJECT_OP_SUBTRACT:
         return subtract_sdf_nid(a, b, k, a_nid, b_nid, out_nid);
+    }
+}
+
+/* out_color shadows out_color from render.glsl, but that's ok */
+
+float union_sdf_color(float a, float b, float k, vec3 a_color, vec3 b_color, out vec3 out_color) {
+    vec2 m = smin_mix(a, b, k);
+    out_color = mix(a_color, b_color, m.y);
+    return m.x;
+}
+
+float intersect_sdf_color(float a, float b, float k, vec3 a_color, vec3 b_color, out vec3 out_color) {
+    out_color = a_color;
+    return intersect_sdf(a, b, k);
+}
+
+float subtract_sdf_color(float a, float b, float k, vec3 a_color, vec3 b_color, out vec3 out_color) {
+    out_color = a_color;
+    return subtract_sdf(a, b, k);
+}
+
+float do_op_color(uint op, float a, float b, float k, vec3 a_color, vec3 b_color, out vec3 out_color) {
+    switch (op) {
+    case MR_OBJECT_OP_NONE:
+        out_color = a_color;
+        return a;
+    case MR_OBJECT_OP_UNION:
+        return union_sdf_color(a, b, k, a_color, b_color, out_color);
+    case MR_OBJECT_OP_INTERSECT:
+        return intersect_sdf_color(a, b, k, a_color, b_color, out_color);
+    case MR_OBJECT_OP_SUBTRACT:
+        return subtract_sdf_color(a, b, k, a_color, b_color, out_color);
     }
 }
 
@@ -146,6 +191,44 @@ uint get_nid(vec3 p) {
     MR_ASSERT(stack_frame == 0, MR_NID_NULL); /* if false: there are less scene_end's the scene_beg's */
 
     return nidstack[0];
+}
+
+vec3 colstack[MR_MAX_SCENE_DEPTH];
+
+/* may set error if MR_DEBUG_SHADERS is defined */
+vec3 get_color(vec3 p) {
+    const vec3 COLOR_NULL = vec3(0.0, 0.0, 0.0);
+    int stack_frame = 0;
+    dstack[0] = INF;
+    colstack[0] = COLOR_NULL;
+
+    for (int i = 0; i < u_object_count; i++) {
+        ObjectData obj = objects[i];
+
+        switch (obj.type) {
+        case MR_OBJECT_TYPE_SCENE_BEG:
+            MR_ASSERT(stack_frame < MR_MAX_SCENE_DEPTH - 1, COLOR_NULL); /* if false: scene depth limit exceeded */
+
+            stack_frame++;
+            dstack[stack_frame] = INF;
+            colstack[stack_frame] = COLOR_NULL;
+            break;
+        case MR_OBJECT_TYPE_SCENE_END:
+            MR_ASSERT(stack_frame > 0, COLOR_NULL); /* if false: invalid object buffer */
+
+            stack_frame--;
+            dstack[stack_frame] = do_op_color(obj.op, dstack[stack_frame], dstack[stack_frame + 1], obj.op_factor,
+                    colstack[stack_frame], colstack[stack_frame + 1], colstack[stack_frame]);
+            break;
+        default:
+            dstack[stack_frame] = do_op_color(obj.op, dstack[stack_frame], sdf_object(p, obj), obj.op_factor,
+                    colstack[stack_frame], obj.color.rgb, colstack[stack_frame]);
+        }
+    }
+
+    MR_ASSERT(stack_frame == 0, COLOR_NULL); /* if false: there are less scene_end's the scene_beg's */
+
+    return colstack[0];
 }
 
 /* may set error if MR_DEBUG_SHADERS is defined */

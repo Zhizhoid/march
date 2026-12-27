@@ -115,6 +115,7 @@ struct NodeDataScene {
 
 struct NodeDataObject {
     ShapeId shape_id;
+    glm::vec4 color;
     glm::vec4 attr0; /* currently this is only one attribute */
 };
 

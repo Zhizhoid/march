@@ -64,6 +64,7 @@ static Status write_node(NodeRef node, CompCtx &ctx) {
 
     if (node->type == NodeType::OBJECT) {
         obj.type = MR_OBJECT_TYPE_COUNT + node->data.object.shape_id;
+        obj.color = node->data.object.color;
         obj.attr0 = node->data.object.attr0;
         return write_obj(obj, ctx);
     }

@@ -86,7 +86,8 @@ struct EventDataNodeUpdate {
     static constexpr uint64_t FLAG_OP           = 0x00000004;
     static constexpr uint64_t FLAG_OP_FACTOR    = 0x00000008;
     static constexpr uint64_t FLAG_SHAPE_ID     = 0x00000010;
-    static constexpr uint64_t FLAG_ATTR0        = 0x00000020;
+    static constexpr uint64_t FLAG_COLOR        = 0x00000020;
+    static constexpr uint64_t FLAG_ATTR0        = 0x00000040;
     static constexpr uint64_t FLAGS_ALL         = (uint64_t)-1;
     // clang-format on
 
@@ -98,6 +99,7 @@ struct EventDataNodeUpdate {
     obj::NodeOperation op;
     float op_factor;
     obj::ShapeId shape_id;
+    glm::vec4 color;
     glm::vec4 attr0;
 };
 

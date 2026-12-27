@@ -25,20 +25,21 @@
 #define MR_MAX_SCENE_DEPTH 64
 
 /* SYNC WITH GLSL! */
-#define MR_NID_NULL             0xFFFFFFFFu
-#define MR_NID_ERRCODE_ASSERT   (0xFFFFFFFFu - 1)
+#define MR_NID_NULL 0xFFFFFFFFu
+#define MR_NID_ERRCODE_ASSERT (0xFFFFFFFFu - 1)
 
 namespace mr::prot {
 
 /* SYNC WITH GLSL! */
 struct alignas(16) ObjectData {
     uint32_t type;
-    uint32_t op;            /* operation */
-    float op_factor;        /* operation smoothing factor */
-    float scale;            /* global scale, must match model_inv */
-    glm::mat4 model_inv;    /* world -> model */
-    glm::vec4 attr0;        /* arbitrary data */
-    uint32_t nid;           /* unique 32 bit node identifier */
+    uint32_t op;         /* operation */
+    float op_factor;     /* operation smoothing factor */
+    float scale;         /* global scale, must match model_inv */
+    glm::mat4 model_inv; /* world -> model */
+    glm::vec4 color;     /* rgb - color, a - unused */
+    glm::vec4 attr0;     /* arbitrary data */
+    uint32_t nid;        /* unique 32 bit node identifier */
     /* 12 bytes padding */
 };
 

@@ -32,8 +32,8 @@ const float EPSILON_TINY = 1e-20;
 const int MAX_MARCHING_STEPS = 128;
 const float MARCHING_END = 1000.0;
 
-#define MR_NID_NULL             0xFFFFFFFFu
-#define MR_NID_ERRCODE_ASSERT   (0xFFFFFFFFu - 1)
+#define MR_NID_NULL 0xFFFFFFFFu
+#define MR_NID_ERRCODE_ASSERT (0xFFFFFFFFu - 1)
 
 struct ObjectData {
     uint type;
@@ -41,6 +41,7 @@ struct ObjectData {
     float op_factor;
     float scale;
     mat4 model_inv;
+    vec4 color;
     vec4 attr0;
     uint nid;
     /* 12 bytes padding */

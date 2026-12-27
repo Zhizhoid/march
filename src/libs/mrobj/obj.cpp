@@ -183,6 +183,7 @@ NodeId create_node(NodeType node_type, std::string node_name) {
     node.prev_child_id = NODE_ID_NULL;
     node.next_child_id = NODE_ID_NULL;
 
+    node.data.object.color = vec4(1, 1, 1, 1);
     node.data.object.attr0 = vec4(0, 0, 0, 0);
     node.data.object.shape_id = SHAPE_ID_NULL;
     node.data.scene.first_child_id = NODE_ID_NULL;

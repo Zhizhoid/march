@@ -1,5 +1,6 @@
 #include "ui_handlers.hpp"
 
+#include <glm/glm.hpp>
 #include <mrlogs.hpp>
 #include <mrobj.hpp>
 #include <mrproject.hpp>
@@ -101,6 +102,7 @@ static Status handle_node_create(ui::EventDataNodeCreate *data) {
     if (data->node_type == obj::NodeType::OBJECT) {
         const obj::Shape &shape = obj::get_shape_registry().get_shape(default_shape_id);
         node->data.object.shape_id = default_shape_id;
+        node->data.object.color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f); /* white by default */
         node->data.object.attr0 = shape.data.attr0_default;
     }
 
@@ -147,6 +149,8 @@ static Status handle_node_update(ui::EventDataNodeUpdate *data) {
         data->node->op_factor = data->op_factor;
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_SHAPE_ID && data->node->type == obj::NodeType::OBJECT)
         data->node->data.object.shape_id = data->shape_id;
+    if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_COLOR && data->node->type == obj::NodeType::OBJECT)
+        data->node->data.object.color = data->color;
     if (data->upd_flags & ui::EventDataNodeUpdate::FLAG_ATTR0 && data->node->type == obj::NodeType::OBJECT)
         data->node->data.object.attr0 = data->attr0;
 

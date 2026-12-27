@@ -770,7 +770,10 @@ struct ObjectProperties {
     obj::NodeOperation node_op;
     float node_op_factor;
     obj::ShapeId node_shape_id;
+    glm::vec4 node_color;
     glm::vec4 node_attr0;
+
+    bool node_color_was_popup_open = false;
 
     bool _changed = false;     /* should send update this frame */
     bool _need_commit = false; /* should send commit & clear _dirty this frame */
@@ -805,6 +808,7 @@ struct ObjectProperties {
                 node_op = obj::NodeOperation::NONE;
                 node_op_factor = 0;
                 node_shape_id = obj::SHAPE_ID_NULL;
+                node_color = {};
                 node_attr0 = {};
             }
 
@@ -836,6 +840,7 @@ struct ObjectProperties {
 
             if (shown_node->type == obj::NodeType::OBJECT) {
                 node_shape_id = shown_node->data.object.shape_id;
+                node_color = shown_node->data.object.color;
                 node_attr0 = shown_node->data.object.attr0;
             }
         }
@@ -858,6 +863,8 @@ struct ObjectProperties {
         if (shown_node->type == obj::NodeType::OBJECT) {
             ImGui::Separator();
             show_shape_id();
+            ImGui::Separator();
+            show_color();
             ImGui::Separator();
             show_attributes();
         }
@@ -1026,6 +1033,38 @@ struct ObjectProperties {
         }
     }
 
+    void show_color() {
+        ImGui::Text("Object color");
+        ImGui::SameLine();
+
+        const char *popup_label = "Object color##color_popup";
+
+        if (ImGui::ColorButton("Background ##color_button", helpers::vec4_to_ImVec4(node_color),
+                               ImGuiColorEditFlags_None, ImVec2(50, 0))) {
+            ImGui::OpenPopup(popup_label);
+        }
+
+        bool is_popup_open;
+
+        if ((is_popup_open = ImGui::BeginPopup(popup_label))) {
+            ImGui::TextUnformatted("Object color");
+            ImGui::Separator();
+
+            /* even though only RGB components are needed, (float *)&node_color is still valid */
+            if (ImGui::ColorPicker3("##color_picker", (float *)&node_color)) {
+                node_color.a = 1.0f;
+                upd_weak();
+            }
+            ImGui::EndPopup();
+        }
+
+        if (node_color_was_popup_open && !is_popup_open) {
+            no_upd_commit();
+        }
+
+        node_color_was_popup_open = is_popup_open;
+    }
+
     /* TODO: make shape parameters be defined in shape.json and show them instead of attr0 */
     void show_attributes() {
         ImGui::Text("Operation smoothness:");
@@ -1049,6 +1088,7 @@ struct ObjectProperties {
             .op = node_op,
             .op_factor = node_op_factor,
             .shape_id = node_shape_id,
+            .color = node_color,
             .attr0 = node_attr0,
         };
     }
