@@ -183,6 +183,8 @@ struct ObjectTree {
 
         ImGui::PopStyleVar();
 
+        ImGui::Separator();
+
         /* clicked outside of any node */
         if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
             selected_node = obj::NodeRef::null();
