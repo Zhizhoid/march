@@ -109,7 +109,7 @@ static json serialize_node(obj::NodeRef node) {
         std::string_view shape_key = reg.get_shape(node->data.object.shape_id).data.key;
 
         j["shape"] = shape_key;
-        j["color"] = serialize_vec4(node->data.object.color);
+        j["color"] = serialize_vec3(glm::vec3(node->data.object.color));
         j["attr0"] = serialize_vec4(node->data.object.attr0);
     }
 
@@ -165,7 +165,7 @@ static obj::NodeRef deserialize_node(const json &j) {
             }
 
             node->data.object.shape_id = pshape->id;
-            node->data.object.color = deserialize_vec4(j.at("color"));
+            node->data.object.color = glm::vec4(deserialize_vec3(j.at("color")), 1.0f);
             node->data.object.attr0 = deserialize_vec4(j.at("attr0"));
         }
     } catch (...) {
