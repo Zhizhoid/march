@@ -16,7 +16,7 @@
 #define MR_OBJECT_OP_INTERSECT 2
 #define MR_OBJECT_OP_SUBTRACT 3
 
-#define MR_MAX_SCENE_DEPTH 63
+#define MR_MAX_SCENE_DEPTH 31
 
 /* constants */
 const float INF = 1.0 / 0.0;
