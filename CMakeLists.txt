@@ -76,6 +76,12 @@ target_link_libraries(march PRIVATE
     ${MARCH_LIBS}
 )
 
+# don't depend on MinGW runtime DLLs
+if(MINGW)
+    message("MinGW detected, using -static")
+    target_link_options(march PRIVATE -static)
+endif()
+
 # make command prompt not appear when lauching the Windows Release executable
 if(WIN32)
     set_target_properties(march PROPERTIES
@@ -97,3 +103,24 @@ if (BUILD_TESTING)
     add_subdirectory(deps/Catch2)
     add_subdirectory(tests)
 endif()
+
+# packaging
+
+# to build a package run:
+# cmake -B build -DCMAKE_BUILD_TYPE=Release
+# cmake --build build --target package
+
+install(TARGETS march RUNTIME DESTINATION . COMPONENT march)
+install(DIRECTORY res DESTINATION . COMPONENT march)
+install(DIRECTORY DESTINATION logs COMPONENT march) # empty logs/
+
+if(WIN32)
+    set(CPACK_GENERATOR ZIP)
+else()
+    set(CPACK_GENERATOR TGZ)
+endif()
+
+# prevent packaging unneeded files
+set(CPACK_INSTALL_CMAKE_PROJECTS "${CMAKE_BINARY_DIR};${PROJECT_NAME};march;/")
+
+include(CPack)
