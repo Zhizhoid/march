@@ -50,7 +50,9 @@ struct NodePool {
 
         uint32_t idx = free_head_idx;
         free_head_idx = slots[free_head_idx].free_next_idx;
-        slots[free_head_idx].free_prev_idx = POOL_IDX_NULL;
+
+        if (free_head_idx != POOL_IDX_NULL)
+            slots[free_head_idx].free_prev_idx = POOL_IDX_NULL;
 
         slots[idx].occupied = true;
 
