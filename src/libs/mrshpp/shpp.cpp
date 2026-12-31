@@ -186,8 +186,8 @@ static Status preprocess(std::ostream &fout, std::string_view sin, IncludeMap &i
         auto &[key, text, line_idx] = ctx.st.top();
 
         if (text.size() == 0) {
-            ctx.st.pop();
             ctx.encountered_keys.erase(key);
+            ctx.st.pop();
 
             if (!ctx.st.empty()) {
                 /* #line is 1-based */
