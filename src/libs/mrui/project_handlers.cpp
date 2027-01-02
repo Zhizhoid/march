@@ -101,7 +101,7 @@ void handle_project_save_as() {
 
 static void project_save_for_real() {
     if (!project::get().has_location) {
-        handle_project_save_as();
+        project_save_as_for_real();
         return;
     }
 
